@@ -19,7 +19,7 @@ namespace Senfdeckel.PoVGemLevels
     {
         // ---------------------------------------------------------------- Daten
 
-        enum EffectKind { Skyfall, BogBreath, Pup, RavensCry, RuneWard, BloodDraught, EitrSiphon, SwiftFury, Rift, Hail, Blades, Stars, Bows } // Rift, Hail: Stufe 4; Blades, Stars, Bows: Stufe 5
+        enum EffectKind { Skyfall, BogBreath, Pup, RavensCry, RuneWard, BloodDraught, EitrSiphon, SwiftFury, Rift, Hail, Blades, Stars, Bows, OdinsWrath, BlackHole, FreyasTouch, AstridsLead } // Rift, Hail: Stufe 4; Blades, Stars, Bows: Stufe 5
 
         sealed class EffectSpec
         {
@@ -35,6 +35,8 @@ namespace Senfdeckel.PoVGemLevels
                 Id = id; Name = name; Kind = kind; Tags = tags; Needs = needs; Any = any; Glyph = glyph; Text = text; Flavor = flavor;
             }
             public EffectSpec N(string param, float value, bool pct) { Params.Add(param); Values.Add(value); Pcts.Add(pct); return this; }
+            public readonly List<string> Grows = new List<string>(); // 2.0.8: Werte, die trotz PoVs rankFree-Namen wachsen
+            public EffectSpec G(string param) { Grows.Add(param); return this; }
         }
 
         sealed class CurseSpec
@@ -66,7 +68,7 @@ namespace Senfdeckel.PoVGemLevels
                            "The swamp breathes on one throat at a time.")
                 .N("share", 0.6f, true).N("radius", 2f, false),
             new EffectSpec("senf-fenrir-pup", "Fenrir's Pup", EffectKind.Pup, 128 | 32, 0, 0, "v2:minions",
-                           "Summons a wolf that fights for {duration} s, with {health} of a wolf's life; each bite deals {bite} of the weapon's " +
+                           "Summons a wolf that fights for {duration} s, with {health} of a wolf's health; each bite deals {bite} of the weapon's " +
                            "base damage, raised by your minion damage. Only one pup at a time; it rests {cooldown} s between summons.",
                            "Small teeth, large ancestry.")
                 .N("health", 1f, true).N("bite", 0.5f, true).N("duration", 20f, false).N("limit", 1f, false).N("cooldown", 10f, false),
@@ -90,7 +92,8 @@ namespace Senfdeckel.PoVGemLevels
             new EffectSpec("senf-swift-fury", "Swift Fury", EffectKind.SwiftFury, 32 | TagMovement, 0, 0, "v2:movement",
                            "For {duration} s, you gain {speed} increased attack and movement speed. Rests {cooldown} s in between.",
                            "Faster than doubt.")
-                .N("speed", 0.15f, true).N("duration", 4f, false).N("cooldown", 8f, false),
+                .N("speed", 0.15f, true).N("duration", 4f, false).N("cooldown", 8f, false)
+                .G("speed"), // 2.0.8: Tempo waechst (15 -> 21 % bei Rang 5), Dauer und Ruhe bleiben fest
             // Stufe 4 (PoVGemLevels.Effects4.cs). Tags: Hit 2, Projectile 8, Physical 8192. Ctx: Projectile 8.
             new EffectSpec("senf-ymirs-rift", "Ymir's Rift", EffectKind.Rift, 1 | 4 | 64 | 256 | 8192, 0, 3, "v2:slam",
                            "The ground splits for {length} m towards the target: {share} of the weapon's base damage as blunt damage to " +
@@ -104,7 +107,8 @@ namespace Senfdeckel.PoVGemLevels
                 .N("count", 6f, false).N("share", 0.25f, true).N("radius", 2.5f, false),
             // Stufe 5 (PoVGemLevels.Ghosts.cs): Geisterwaffen mit eigenen Modellen. Werte wie Night Brood (2 je Ruf, 12 s, Ruhe 8 s)
             // bzw. wie vom Nutzer vorgeschlagen. 2.0.3: Tag Spirit (524288) weg, die Schwerter treffen mit den Waffenarten (Nutzer 04.12.2026).
-            new EffectSpec(BladesId, "Einherjar Blades", EffectKind.Blades, 1 | 2 | 32 | TagEthereal, 0, 0, "v2:phantom-strikes",
+            // 2.2.2: Tag Area (4), Entscheidung des Nutzers 06.12.2026: der Suchradius waechst unter PoV 7.2 weiter mit Flaeche (SkillReach.Area).
+            new EffectSpec(BladesId, "Einherjar Blades", EffectKind.Blades, 1 | 2 | 4 | 32 | TagEthereal, 0, 0, "v2:phantom-strikes",
                            "Summons {count} spectral blades that circle you for {duration} s and strike enemies within {radius} m for {share} " +
                            "of the weapon's base damage per hit, with the weapon's damage types. Each further trigger while blades are active " +
                            "adds {count} more, up to {limit} at once. A new set rests {cooldown} s after the previous one.",
@@ -121,6 +125,31 @@ namespace Senfdeckel.PoVGemLevels
                            "are active adds another, up to {limit} at once. A new set rests {cooldown} s after the previous one.",
                            "The bowstring hums though no hand draws it.")
                 .N("share", 0.30f, true).N("duration", 6f, false).N("limit", 5f, false).N("range", 20f, false).N("cooldown", 6f, false),
+            // 2.2.0 (PoVGemLevels.Gems22.cs, Docs\SkillGems-2.2-Entwurf.md). Tags: Spirit 524288, Periodic 262144, Heal 65536.
+            new EffectSpec(OdinId, "Odin's Wrath", EffectKind.OdinsWrath, 1 | 4 | 1024, 0, 3, "v2:shock",
+                           "Calls down {count} lightning bolts onto different enemies within {radius} m of the target, each for {share} of " +
+                           "the weapon's base damage as lightning damage.",
+                           "The Allfather does not ask twice.")
+                .N("share", 0.4f, true).N("count", 3f, false).N("radius", 6f, false),
+            new EffectSpec(HoleId, "Black Hole", EffectKind.BlackHole, 1 | 4 | 32 | 262144 | 524288, 0, 3, "v2:minions",
+                           "Opens a black hole at the target for {duration} s. Every 0.5 s it drags enemies within {radius} m towards its " +
+                           "centre and hits them for {share} of the weapon's base damage as spirit damage. One black hole at a time; a new " +
+                           "one closes the old.",
+                           "Even Ginnungagap had a middle.")
+                .N("share", 0.08f, true).N("radius", 5f, false).N("duration", 3f, false).N("push", 8f, false),
+            new EffectSpec(FreyaId, "Freya's Touch", EffectKind.FreyasTouch, 4 | 32 | 65536, 0, 0, "v2:healing",
+                           "Heals you and allies within {radius} m for {heal} of their maximum health over {duration} s, and washes " +
+                           "burning, poison and frost off you. A new touch starts the healing anew.",
+                           "Her hand is warm even in Niflheim.")
+                .N("heal", 0.12f, true).N("radius", 8f, false).N("duration", 4f, false),
+            // 2.2.1: Tag Area (4) dazu. Der Verbuendeten-Radius laeuft ueber GemCast.Radius; PoV 7.2 skaliert dort nur noch Gems mit
+            // Tag Area (SkillReach.Area), vorher jeden Gem.
+            new EffectSpec(AstridId, "Astrid's Lead", EffectKind.AstridsLead, 4 | 32 | TagMovement, 0, 0, "v2:movement",
+                           "You surge {dash} m forward. Then you and allies within {radius} m move {speed} faster for {duration} s. Rests " +
+                           "{cooldown} s in between.",
+                           "Follow the shieldmaiden.")
+                .N("speed", 0.2f, true).N("dash", 5f, false).N("radius", 10f, false).N("duration", 5f, false).N("cooldown", 8f, false)
+                .G("speed"),
         };
 
         // Flueche wie PoVs: 6 s, Bosse die Haelfte (GemCatalog.Curse), Wert ueber Curses.Value (Fluchwirkung, Supports).
@@ -135,6 +164,15 @@ namespace Senfdeckel.PoVGemLevels
             new CurseSpec("senf-curse-grasp", "Hel's Grasp", "v2:healing",
                           "Curses the target: it heals and regenerates {less} less for {duration} s. Bosses: {boss} of the effect.",
                           "less", 0.5f, "Hel keeps what she touches."),
+            // 2.2.0 (PoVGemLevels.Gems22.cs): Wirkung beim Besitzer des Ziels
+            new CurseSpec(CurseDoom, "Doom", "v2:armour-break",
+                          "Curses the target: it stores {store} of all damage it takes for {duration} s. When the curse ends or the " +
+                          "target dies, the doom breaks loose: the stored damage as spirit damage to it and to enemies within 4 m. " +
+                          "Bosses: {boss} of the effect.", "store", 0.25f, "Every blow is written down. The bill comes later."),
+            new CurseSpec(CurseDamn, "Damnation", "v2:life-leech",
+                          "Curses the target: it takes {more} more fire and spirit damage for {duration} s. If it dies cursed, its soul " +
+                          "burns: 1.5 times the curse value of its maximum health as spirit damage to enemies within 5 m, at most a " +
+                          "quarter of their own maximum health. Bosses: {boss} of the effect.", "more", 0.1f, "Some doors only open downwards."),
         };
 
         const string CurseMark = "senf-curse-mark", CurseThirst = "senf-curse-thirst", CurseGrasp = "senf-curse-grasp";
@@ -316,6 +354,7 @@ namespace Senfdeckel.PoVGemLevels
                                                               Enum.ToObject(tCtx, fx.Any), fx.Glyph, fx.Text });
                         for (int i = 0; i < fx.Params.Count; i++) mDefNum.Invoke(d, new object[] { fx.Params[i], fx.Values[i], fx.Pcts[i] });
                         mDefNum.Invoke(d, new object[] { "capacity", 3f, false }); // wie PoVs Effekte (Katalog-Aufbau)
+                        MarkGrows(d, fx.Grows); // 2.0.8
                         if (fDefFlavor != null) fDefFlavor.SetValue(d, fx.Flavor);
                         if (fDefNotInDrops != null) fDefNotInDrops.SetValue(d, false);
                         Unlock(d);
@@ -345,6 +384,7 @@ namespace Senfdeckel.PoVGemLevels
                     }
                     catch (Exception e) { Fail("Fluch " + c.Id, e); }
                 }
+            MakeTechDefs(fresh); // 2.2.0: Angriffe (Mjoelnir, Ironfist)
         }
 
         // Nach dem Katalog-Tausch: Knobs, Farbe, Icon-Schluessel, Nachschlage-Tabellen.
@@ -355,7 +395,7 @@ namespace Senfdeckel.PoVGemLevels
             {
                 var rankFree = AccessTools.Field(tCat, "rankFree");
                 var set = rankFree != null ? rankFree.GetValue(null) as HashSet<string> : null;
-                if (set != null) { set.Add("temper-levels"); set.Add("quiet-max"); set.Add("length"); set.Add("extra"); set.Add("bows"); } // length: Ymir's Rift; extra, bows: Stufe 5
+                if (set != null) { set.Add("temper-levels"); set.Add("quiet-max"); set.Add("length"); set.Add("extra"); set.Add("bows"); set.Add("chains"); set.Add("dash"); } // chains, dash: 2.2.0 // length: Ymir's Rift; extra, bows: Stufe 5
             }
             catch (Exception e) { Fail("rankFree", e); }
             Color effectColour = new Color(0.4f, 0.677f, 1f); // PoVs Rollenfarbe "Effect" (auch fuer Flueche)
@@ -366,14 +406,16 @@ namespace Senfdeckel.PoVGemLevels
                 var fx = kv.Key as EffectSpec;
                 var cs = kv.Key as CurseSpec;
                 var ts = kv.Key as TriggerSpec;
-                if (!Register(kv.Value, ts != null ? triggerColour : effectColour))
+                var tk = kv.Key as TechSpec; // 2.2.0
+                if (!Register(kv.Value, ts != null ? triggerColour : tk != null ? G22Rt.TechniqueColour : effectColour))
                 {
-                    log.LogWarning((fx != null ? "Effekt " + fx.Id : cs != null ? "Fluch " + cs.Id : "Trigger " + ts.Id) + " nicht sauber im PoV-Katalog.");
+                    log.LogWarning((fx != null ? "Effekt " + fx.Id : cs != null ? "Fluch " + cs.Id : ts != null ? "Trigger " + ts.Id : "Angriff " + tk.Id) + " nicht sauber im PoV-Katalog.");
                     continue;
                 }
                 if (fx != null) effectByDef[kv.Value] = fx;
                 else if (cs != null) curseByDef[kv.Value] = cs;
                 else if (ts != null) triggerByDef[kv.Value] = ts;
+                else if (tk != null) { techByDef[kv.Value] = tk; techById[tk.Id] = tk; techDefById[tk.Id] = kv.Value; }
             }
             SupportSpec s;
             if (supportById.TryGetValue(QuietId, out s)) quietDef = mCatFind.Invoke(null, new object[] { QuietId });
@@ -386,6 +428,7 @@ namespace Senfdeckel.PoVGemLevels
             foreach (object d in effectByDef.Keys) Unlock(d);
             foreach (object d in curseByDef.Keys) Unlock(d);
             foreach (object d in triggerByDef.Keys) Unlock(d);
+            foreach (object d in techByDef.Keys) Unlock(d); // 2.2.0
         }
 
         // ---------------------------------------------------------------- Effekte ausfuehren (Prefix auf GemRuntime.Run)
@@ -427,13 +470,17 @@ namespace Senfdeckel.PoVGemLevels
                     case EffectKind.RavensCry: RavensCry(e, me, def, mods, rank, gi); break;
                     case EffectKind.RuneWard: RuneWard(me, def, mods, rank, gi); break;
                     case EffectKind.BloodDraught: BloodDraught(e, ev, me, def, mods, rank); break;
-                    case EffectKind.EitrSiphon: me.AddEitr(V(def, "eitr", rank) * (1f + Inc(mods))); Wave(CueGemCurse, me.GetCenterPoint(), 0.6f, false); break;
+                    case EffectKind.EitrSiphon: me.AddEitr(FxNow(def, "eitr", rank, mods, e, null)); Wave(CueGemCurse, me.GetCenterPoint(), 0.6f, false); break;
                     case EffectKind.SwiftFury: SwiftFury(me, def, mods, rank, gi); break;
                     case EffectKind.Rift: Rift(e, ev, me, def, mods, rank, self); break;
                     case EffectKind.Hail: HailOfShafts(e, ev, me, def, mods, rank); break;
                     case EffectKind.Blades: SummonBlades(e, ev, me, def, mods, rank, gi, self); break;
                     case EffectKind.Stars: ThrowStars(e, ev, me, def, mods, rank, self); break;
                     case EffectKind.Bows: SummonBows(e, ev, me, def, mods, rank, gi, self); break;
+                    case EffectKind.OdinsWrath: OdinsWrath(e, ev, me, def, mods, rank, self); break; // 2.2.0
+                    case EffectKind.BlackHole: BlackHole(e, ev, me, def, mods, rank, self); break;
+                    case EffectKind.FreyasTouch: FreyasTouch(e, me, def, mods, rank); break;
+                    case EffectKind.AstridsLead: AstridsLead(e, me, def, mods, rank, gi); break;
                 }
                 if (self.Count > 0 && mPaySelf != null) mPaySelf.Invoke(null, new object[] { me, self });
             }
@@ -443,6 +490,71 @@ namespace Senfdeckel.PoVGemLevels
 
         static float V(object def, string p, int rank) { return Convert.ToSingle(mCatValue.Invoke(null, new object[] { def, p, rank })); }
         static float P(object def, string p) { return Convert.ToSingle(mDefP.Invoke(def, new object[] { p })); }
+
+        // 2.0.10 (Wunsch des Nutzers 05.12.2026: der Tooltip zeigt den Wert, der gerade wirkt): EINE Quelle fuer Wirkung und Anzeige.
+        // Jeder rangabhaengige Effektwert (GemCatalog.Value ueber V) wird nur hier gelesen, mit genau den Faktoren der Wirkung:
+        // Supports der Reihe (Node.Mods), Minion-Werte und Heilungs-Wirkung aus Baum und Ausruestung. Der Tooltip ruft dieselbe
+        // Funktion (PoVGemLevels.Now.cs) und zeigt "(now X)"; CutWindowTest prueft, dass ausser FxNow niemand V aufruft.
+        // why sammelt die Herkunft fuer die Tooltip-Zeile (bei der Wirkung null).
+        static readonly string[] FxNowParams = { "share", "bite", "health", "more", "ally", "ward", "speed", "eitr", "heal" };
+
+        static float FxNow(object def, string p, int rank, object mods, object node, NowWhy why)
+        {
+            float v = V(def, p, rank);
+            switch (p)
+            {
+                case "share": // Schaden aus der Waffe: Supports "more damage"
+                {
+                    float m = More(fDamageMore, mods);
+                    if (why != null) why.More("dmg", m, "damage");
+                    return v * m;
+                }
+                case "bite": // Fenrir's Pup: Supports "more minion damage" und Minion-Schaden aus Baum und Gaben
+                {
+                    float m = More(fMinionDamageMore, mods), f = MinionDamageFactor();
+                    if (why != null) { why.More("mdmg", m, "minion damage"); why.Tree("mdmg", f, "minion damage"); }
+                    return v * m * f;
+                }
+                case "health": // Fenrir's Pup: Minion-Leben aus Baum und Gaben
+                {
+                    float f = MinionHealthFactor();
+                    if (why != null) why.Tree("mlife", f, "minion life");
+                    return v * f;
+                }
+                case "more": // Raven's Cry, Gegner-Teil: hoechstens 50 %
+                {
+                    float i = 1f + Inc(mods), r = Mathf.Min(v * i, 0.5f);
+                    if (why != null) { why.Inc("eff", i, "effect"); if (v * i > 0.5f) why.Note("cap", "enemy part capped at 50%"); }
+                    return r;
+                }
+                case "ally": case "ward": case "speed": case "eitr": // Raven's Cry (Verbuendete), Rune Ward, Swift Fury, Eitr Siphon
+                {
+                    float i = 1f + Inc(mods);
+                    if (why != null) why.Inc("eff", i, "effect");
+                    return v * i;
+                }
+                case "heal": // Blood Draught: Supports und PoVs Heilungs-Wirkung (GemCast.With(node))
+                {
+                    float i = 1f + Inc(mods), h = HealingFactor(node);
+                    if (why != null) { why.Inc("eff", i, "effect"); why.Tree("heal", h, "healing"); }
+                    return v * i * h;
+                }
+            }
+            return v;
+        }
+
+        // Heilungs-Wirkung (Stat Healing) aus GemCast.With(node), wie Blood Draught sie bis 2.0.9 direkt rechnete; ohne Node 1.
+        static float HealingFactor(object node)
+        {
+            if (node == null || mCastWith == null || mStatGet == null || statHealing == null) return 1f;
+            try
+            {
+                object s = mCastWith.Invoke(null, new[] { node });
+                if (s != null) return Mathf.Max(0f, 1f + Convert.ToSingle(mStatGet.Invoke(s, new[] { statHealing })));
+            }
+            catch (Exception) { }
+            return 1f;
+        }
         static float Inc(object mods) { return mods != null && fEffectInc != null ? (float)fEffectInc.GetValue(mods) : 0f; }
         static float More(FieldInfo f, object mods) { return mods != null && f != null ? (float)f.GetValue(mods) : 1f; }
 
@@ -508,7 +620,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             Vector3 pos = EvPos(ev);
             float r = Radius(e, P(def, "radius"));
-            var d = HammerDamage(WeaponBase(me, ev) * V(def, "share", rank) * More(fDamageMore, mods));
+            var d = HammerDamage(WeaponBase(me, ev) * FxNow(def, "share", rank, mods, e, null));
             Heart(ref d, mods, me, self);
             if (mBoltShow != null) { try { mBoltShow.Invoke(null, new object[] { pos + new Vector3(0.5f, 16f, 0.3f), pos + Vector3.up * 0.6f }); } catch (Exception) { } }
             Wave(CueLinkStart, pos + Vector3.up * 0.6f, r, true);
@@ -547,7 +659,7 @@ namespace Senfdeckel.PoVGemLevels
             if (t == null || t.IsDead()) t = NearestFoe(EvPos(ev), Radius(e, P(def, "radius")), me);
             if (t == null) return;
             var d = new HitData.DamageTypes();
-            d.m_poison = WeaponBase(me, ev) * V(def, "share", rank) * More(fDamageMore, mods);
+            d.m_poison = WeaponBase(me, ev) * FxNow(def, "share", rank, mods, e, null);
             Heart(ref d, mods, me, self);
             Vector3 at = t.GetCenterPoint();
             Wave(CueSporeBurst, at, 0.8f, false);
@@ -587,12 +699,12 @@ namespace Senfdeckel.PoVGemLevels
             Character pup = go.GetComponent<Character>();
             if (pup == null) { UnityEngine.Object.Destroy(go); PupNote("char", PupName + ": Prefab ohne Character, Wolf verworfen."); return; }
             // 2.0.3 (Wunsch des Nutzers 04.12.2026): Biss auch mit dem Minion-Schaden des Spielers, wie PoVs Stab-Minions
-            float minion = MinionDamageFactor();
-            float bite = Mathf.Max(0f, WeaponBase(me, ev) * V(def, "bite", rank) * More(fMinionDamageMore, mods) * minion);
+            float minion = MinionDamageFactor(); // nur fuer die Log-Zeile; der Biss rechnet ihn in FxNow ("bite") mit
+            float bite = Mathf.Max(0f, WeaponBase(me, ev) * FxNow(def, "bite", rank, mods, e, null));
             ZDO zdo = zoneZdo != null ? zoneZdo(pup) : null;
             if (zdo != null) zdo.Set(BiteKey, bite);
             pup.SetTamed(true);
-            float life = Mathf.Max(0.1f, V(def, "health", rank) * MinionHealthFactor());
+            float life = Mathf.Max(0.1f, FxNow(def, "health", rank, mods, e, null));
             if (mDiffEnsure != null && mDiffScaled != null)
             {
                 mDiffEnsure.Invoke(null, new object[] { pup });
@@ -684,9 +796,8 @@ namespace Senfdeckel.PoVGemLevels
             if (Resting(gi, def, mods)) return;
             float r = Radius(e, P(def, "radius"));
             float dur = Mathf.Clamp(P(def, "duration"), 1f, 10f);
-            float inc = 1f + Inc(mods);
-            float more = Mathf.Min(V(def, "more", rank) * inc, 0.5f);
-            float ally = V(def, "ally", rank) * inc;
+            float more = FxNow(def, "more", rank, mods, e, null);
+            float ally = FxNow(def, "ally", rank, mods, e, null);
             timedZones.Add(new TimedZone { Kind = ZoneKind.Cry, Radius = r, Value = more, Until = Time.time + dur });
             ZonesPublish(me);
             if (statDamage != null && mBuff != null)
@@ -709,7 +820,7 @@ namespace Senfdeckel.PoVGemLevels
                 return;
             }
             if (Resting(gi, def, mods)) return;
-            float amount = me.GetMaxHealth() * V(def, "ward", rank) * (1f + Inc(mods));
+            float amount = me.GetMaxHealth() * FxNow(def, "ward", rank, mods, null, null);
             float ttl = Mathf.Max(1f, P(def, "duration"));
             mWardGrant.Invoke(null, new object[] { me, StaffShield(), amount, ttl });
             Wave(CueShieldRecharge, me.GetCenterPoint(), 1f, false);
@@ -740,16 +851,7 @@ namespace Senfdeckel.PoVGemLevels
             if (fEvHasHit != null && (bool)fEvHasHit.GetValue(ev)) dmg = ((HitData.DamageTypes)fEvHitDamage.GetValue(ev)).GetTotalDamage();
             else if (fEvHasIncoming != null && (bool)fEvHasIncoming.GetValue(ev)) dmg = ((HitData.DamageTypes)fEvIncoming.GetValue(ev)).GetTotalDamage();
             if (!(dmg > 0f)) return;
-            float heal = dmg * V(def, "heal", rank) * (1f + Inc(mods));
-            if (mCastWith != null && mStatGet != null && statHealing != null)
-            {
-                try
-                {
-                    object s = mCastWith.Invoke(null, new[] { e });
-                    if (s != null) heal *= Mathf.Max(0f, 1f + Convert.ToSingle(mStatGet.Invoke(s, new[] { statHealing })));
-                }
-                catch (Exception) { }
-            }
+            float heal = dmg * FxNow(def, "heal", rank, mods, e, null); // 2.0.10: Heilungs-Wirkung jetzt in FxNow
             me.Heal(heal, true);
             Wave(CueHeal, me.transform.position, 0.8f, false);
         }
@@ -763,7 +865,7 @@ namespace Senfdeckel.PoVGemLevels
                 return;
             }
             if (Resting(gi, def, mods)) return;
-            float v = V(def, "speed", rank) * (1f + Inc(mods));
+            float v = FxNow(def, "speed", rank, mods, null, null);
             float dur = Mathf.Clamp(P(def, "duration"), 1f, 10f);
             Array m = Array.CreateInstance(tMod, 2);
             m.SetValue(cMod.Invoke(new object[] { statAttackSpeed, v, false }), 0);
@@ -786,9 +888,10 @@ namespace Senfdeckel.PoVGemLevels
                 string name = effectByDef.TryGetValue(def, out fx) ? fx.Name : id;
                 string tip = fx != null && fx.Kind == EffectKind.RavensCry
                     ? name + ": you and allies nearby deal more damage, enemies near you take more damage."
+                    : fx != null && fx.Kind == EffectKind.AstridsLead ? name + ": you and allies nearby move faster." // 2.2.0
                     : name + ": faster attacks and movement.";
                 string icon = mStatusKey != null ? mStatusKey.Invoke(null, new[] { def }) as string : null;
-                mStatusShow.Invoke(null, new object[] { "GemEffect.own." + id, name, tip, icon, seconds, false, null, false, false, null });
+                mStatusShow.Invoke(null, PadArgs(mStatusShow, new object[] { "GemEffect.own." + id, name, tip, icon, seconds, false, null, false, false, null }));
             }
             catch (Exception) { }
         }
@@ -965,7 +1068,7 @@ namespace Senfdeckel.PoVGemLevels
             Type tTimed = AccessTools.TypeByName("PassiveTree.TimedStatus");
             if (tTimed != null)
                 foreach (MethodInfo m in tTimed.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
-                    if (m.Name == "Show" && m.GetParameters().Length == 10 && m.GetParameters()[4].ParameterType == typeof(float)) { mStatusShow = m; break; }
+                    if (m.Name == "Show" && m.GetParameters().Length >= 10 && m.GetParameters()[4].ParameterType == typeof(float)) { mStatusShow = m; break; } // 2.2.0: ab PoV 7.1.0 mit "string wiki" (11)
             Type tArt = AccessTools.TypeByName("PassiveTree.Gems.GemArt");
             if (tArt != null) mStatusKey = AccessTools.Method(tArt, "StatusKey", new[] { tGemDef });
             if (tWard != null) mWardGrant = AccessTools.Method(tWard, "Grant", new[] { typeof(Character), typeof(SE_Shield), typeof(float), typeof(float) });
@@ -1036,6 +1139,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (mReceived == null || mEncode == null) failed.Add("PoV GemAuras.Received/Encode fehlt (Swift Fury ohne Wirkung)");
             }
             string ghosts = effectByDef.Count > 0 ? InitGhosts(harmony, failed) : "Geisterwaffen 0"; // Stufe 5
+            string gems22 = InitGems22(harmony, failed); // 2.2.0
             MethodInfo mRpcDamage = AccessTools.Method(typeof(Character), "RPC_Damage", new[] { typeof(long), typeof(HitData) });
             MethodInfo mApply = AccessTools.Method(typeof(Character), "ApplyDamage");
             MethodInfo mRpcHeal = AccessTools.Method(typeof(Character), "RPC_Heal", new[] { typeof(long), typeof(float), typeof(bool) });
@@ -1057,13 +1161,13 @@ namespace Senfdeckel.PoVGemLevels
             }
             return "Effekte " + effectsWorking + "/" + Effects.Length + ", Flueche " + curseByDef.Count + "/" + CurseSpecs.Length +
                    (failed.Count > before ? " (teilweise)" : "") + ", Quiet Mind " + (quietDef != null ? "an" : "AUS") +
-                   ", Tempered Facet " + (temperDef != null ? "an (+" + TemperBonus + " Level)" : "AUS") + ", " + ghosts;
+                   ", Tempered Facet " + (temperDef != null ? "an (+" + TemperBonus + " Level)" : "AUS") + ", " + ghosts + ", " + gems22;
         }
 
         static object ParseStat(string name)
         {
             if (tStat == null) return null;
-            try { return Enum.Parse(tStat, name); }
+            try { return StatOf(name); } // 2.2.0: alte und neue Attributnamen
             catch (Exception) { return null; }
         }
     }

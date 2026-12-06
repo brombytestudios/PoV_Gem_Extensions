@@ -21,7 +21,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$root = Split-Path -Parent (Split-Path -Parent $here)
+$root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $here)) # linie-2.2.4: eine Ebene tiefer
 $src = Join-Path $here 'src'
 $out = if ($OutDir) { $OutDir } else { Join-Path $here 'dist\Senfdeckel-PoVGemLevels' }
 
@@ -38,7 +38,7 @@ $jot = $mods.packages | Where-Object { $_.name -eq 'Jotunn' } | Select-Object -F
 $jotunn = Join-Path $root ("downloads\{0}-{1}-{2}\extracted\plugins\Jotunn.dll" -f $jot.namespace, $jot.name, $jot.version)
 if (-not (Test-Path $jotunn)) { throw "Jotunn.dll fehlt: $jotunn. Erst Tools\Install-Mods.ps1 -DownloadOnly." }
 $managed = Join-Path $root 'server\valheim_server_Data\Managed'
-$gameRefs = @('assembly_valheim.dll', 'UnityEngine.dll', 'UnityEngine.CoreModule.dll', 'UnityEngine.ImageConversionModule.dll', 'UnityEngine.PhysicsModule.dll', 'SoftReferenceableAssets.dll', 'netstandard.dll') | ForEach-Object { Join-Path $managed $_ } | Where-Object { Test-Path $_ }
+$gameRefs = @('assembly_valheim.dll', 'UnityEngine.dll', 'UnityEngine.CoreModule.dll', 'UnityEngine.ImageConversionModule.dll', 'UnityEngine.PhysicsModule.dll', 'SoftReferenceableAssets.dll', 'netstandard.dll', 'UnityEngine.UI.dll', 'UnityEngine.UIModule.dll', 'Unity.TextMeshPro.dll', 'assembly_utils.dll', 'assembly_guiutils.dll', 'UnityEngine.InputLegacyModule.dll', 'UnityEngine.TextRenderingModule.dll') | ForEach-Object { Join-Path $managed $_ } | Where-Object { Test-Path $_ }
 # PhysicsModule seit 1.6.0 (On Spell Cast zielt per Raycast)
 foreach ($n in 'assembly_valheim.dll', 'UnityEngine.CoreModule.dll', 'UnityEngine.PhysicsModule.dll') { if (-not ($gameRefs | Where-Object { $_ -like "*\$n" })) { throw "$n fehlt in $managed." } }
 

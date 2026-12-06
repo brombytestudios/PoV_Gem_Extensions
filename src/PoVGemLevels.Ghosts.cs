@@ -190,7 +190,7 @@ namespace Senfdeckel.PoVGemLevels
             int edges = EdgesBlades(CountRank(SupportKind.ThousandEdges));
             int count = Mathf.Max(1, Mathf.RoundToInt(P(def, "count"))) + edges, limit = Mathf.Max(1, Mathf.RoundToInt(P(def, "limit"))) + edges;
             if (Alive(liveBlades, limit) == 0 && Resting(gi, def, mods)) return; // 2.0.2: Nachlegen ohne Ruhezeit
-            var d = WeaponTyped(me, ev, WeaponBase(me, ev) * V(def, "share", rank) * More(fDamageMore, mods)); // 2.0.1: nicht mehr nur Geist
+            var d = WeaponTyped(me, ev, WeaponBase(me, ev) * FxNow(def, "share", rank, mods, e, null)); // 2.0.1: nicht mehr nur Geist
             Heart(ref d, mods, me, self);
             float until = Time.time + P(def, "duration"), r = Radius(e, P(def, "radius"));
             int fresh = StackNew(liveBlades.Count, count, limit);
@@ -213,7 +213,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             if (!ghostsOk || starPrefab == null || mShootFx == null || mCastCopy == null) { WarnGhost("star", "Wraith Stars: Prefab oder PoVs Shoot fehlt, der Effekt wirft nichts."); return; }
             int n = StarCount(Mathf.RoundToInt(P(def, "count")), ExtraProjectiles(e), CountRank(SupportKind.ThousandEdges));
-            var d = WeaponTyped(me, ev, WeaponBase(me, ev) * V(def, "share", rank) * More(fDamageMore, mods));
+            var d = WeaponTyped(me, ev, WeaponBase(me, ev) * FxNow(def, "share", rank, mods, e, null));
             Heart(ref d, mods, me, self);
             Vector3 origin = me.GetCenterPoint() + Vector3.up * 0.3f;
             List<Character> foes = FoesByDistance(origin, P(def, "range"), me);
@@ -277,7 +277,7 @@ namespace Senfdeckel.PoVGemLevels
             int count = BowCount(host), limit = Mathf.Max(1, Mathf.RoundToInt(P(def, "limit")));
             if (Alive(liveBows, limit) == 0 && Resting(gi, def, mods)) return; // 2.0.2: Nachlegen ohne Ruhezeit
             int arrows = ArrowCount(host, ExtraProjectiles(e));
-            var d = WeaponTyped(me, ev, WeaponBase(me, ev) * V(def, "share", rank) * More(fDamageMore, mods));
+            var d = WeaponTyped(me, ev, WeaponBase(me, ev) * FxNow(def, "share", rank, mods, e, null));
             Heart(ref d, mods, me, self);
             float until = Time.time + P(def, "duration"), range = P(def, "range");
             int fresh = StackNew(liveBows.Count, count, limit);

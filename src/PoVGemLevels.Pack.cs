@@ -53,7 +53,7 @@ namespace Senfdeckel.PoVGemLevels
                 "Hallen-Belohnungen) und in den Beute-Tabellen mit dem Uncut Effect Gem (Schatzkarte 'treasure-gems'). 130 = wie der " +
                 "Uncut Effect Gem, 0 = droppt nicht.", new AcceptableValueRange<float>(0f, 1000f)));
             cfgAuraUncut.SettingChanged += delegate { ApplyUncutTexts(); };
-            cfgAuraUncutWeight.SettingChanged += delegate { ApplyLootWeight(); };
+            cfgAuraUncutWeight.SettingChanged += delegate { ApplyLootWeight(); ApplyUncutLoot(); };
         }
 
         // Auren nur aus dem Uncut Aura Gem; der Uncut Aura Gem gibt nur Auren. Vorhandene Uncut Effect Gems bleiben gueltig.
@@ -71,7 +71,7 @@ namespace Senfdeckel.PoVGemLevels
 
         static void IsUncutPostfix(string __0, ref bool __result)
         {
-            if (!__result && __0 == UncutAura) __result = true;
+            if (!__result && (__0 == UncutAura || (__0 == UncutAll && allMade))) __result = true;
         }
 
         // Nach PoVs GemItems.Make (ObjectDB.Awake, CopyOtherDB, ZNetScene.Awake): den vierten Rohstein wie PoVs drei anlegen.
@@ -89,10 +89,13 @@ namespace Senfdeckel.PoVGemLevels
                     Func<Sprite> icon = UncutAuraIcon;
                     mItemsOne.Invoke(null, new object[] { odb, ruby, UncutAura, UncutAuraName, UncutAuraFlavor, tint, 20, 5, icon, 0.85f });
                 }
+                GameObject rb = odb.GetItemPrefab("Ruby");
+                if (rb != null && odb.GetItemPrefab(UncutEffect) != null) MakeUncutAll(odb, rb); // 2.0.7
                 bool made = odb.GetItemPrefab(UncutAura) != null;
                 if (made && !uncutMade) log.LogInfo("Uncut Aura Gem angelegt (" + UncutAura + ", Stapel 20, Rang 1-5).");
                 uncutMade = made;
                 ApplyUncutTexts();
+                if (fLootCurrency != null) MergeUncutLoot(); // 2.0.7
             }
             catch (Exception e) { Fail("Uncut Aura Gem anlegen", e); }
         }
@@ -130,13 +133,14 @@ namespace Senfdeckel.PoVGemLevels
         {
             if (__0 == null || __0.m_dropPrefab == null) return;
             string n = __0.m_dropPrefab.name;
+            if (n == UncutAll || (UnifiedOn && IsOldUncut(n))) { __result = UncutAllHint; return; } // 2.0.7
             if (n == UncutAura) __result = "Right-click to cut it into an aura of its rank.";
             else if (n == UncutEffect && cfgAuraUncut.Value && uncutMade) __result = "Right-click to cut it into an effect or a curse of its rank.";
         }
 
         // PoVs Loot-Katalog (eingebettet, loot.catalog.json): Zeile des Uncut Effect Gem kopieren, als vierte Sorte mit
         // eigenem Gewicht. Waehrungs-Pool (Familie skill-gems) und jede Beute-Tabelle, die den Uncut Effect Gem enthaelt.
-        static void LootLoadPostfix() { AddAuraLoot(); }
+        static void LootLoadPostfix() { AddAuraLoot(); MergeUncutLoot(); }
 
         static void AddAuraLoot()
         {
@@ -259,13 +263,21 @@ namespace Senfdeckel.PoVGemLevels
         static void ZonePulse(Player me, object node, object def, AuraSpec a, float radius)
         {
             float strength = Convert.ToSingle(mAuraStrength.Invoke(null, new[] { node }));
-            float v = 1f;
-            if (a.Params.Count > 0) v = Convert.ToSingle(mDefP.Invoke(def, new object[] { a.Params[0] })) * strength;
+            float v = ZoneNow(a, def, strength); // 2.0.10: dieselbe Formel wie der Tooltip
             if (a.Zone == ZoneKind.Thunder) { ThunderPulse(me, node, v, radius); return; }
+            zonesNow.Add(new AuraZone { Kind = a.Zone, Radius = radius, Value = v, Self = IsBearerOnly(node) });
+        }
+
+        // 2.0.10: Wert einer Zonen-Aura, wie er wirkt (Wirkung und Tooltip): erster Parameter mal GemAuras.Strength, gedeckelt
+        // wie bisher (Dread 100 %, Winter 60 %, Calm 80 %; Thunder ohne Deckel). Ohne Parameter 1.
+        static float ZoneNow(AuraSpec a, object def, float strength)
+        {
+            float v = 1f;
+            if (a.Params.Count > 0) v = AuraNow(def, a.Params[0], strength);
             if (a.Zone == ZoneKind.Dread) v = Mathf.Min(v, 1f);
             else if (a.Zone == ZoneKind.Winter) v = Mathf.Min(v, 0.6f);
             else if (a.Zone == ZoneKind.Calm) v = Mathf.Min(v, 0.8f);
-            zonesNow.Add(new AuraZone { Kind = a.Zone, Radius = radius, Value = v, Self = IsBearerOnly(node) });
+            return v;
         }
 
         static void ZonesPublish(Player me)
@@ -659,7 +671,12 @@ namespace Senfdeckel.PoVGemLevels
 
         static void DealPrefix(Character c, ref HitData.DamageTypes d, Vector3 origin, object e, bool area)
         {
-            if (!inEcho && (!curRunAny || !ReferenceEquals(e, curRunNode))) return;
+            if (!inEcho && (!curRunAny || !ReferenceEquals(e, curRunNode)))
+            {
+                // 2.0.7: Spells von Hand und Techniken treffen ohne GemRuntime.Run - Supports ihres Knotens hier anwenden
+                if (e != null) DealOwnNode(c, ref d, origin, e, area);
+                return;
+            }
             try
             {
                 ModifyDamage(ref d, c);
@@ -669,6 +686,9 @@ namespace Senfdeckel.PoVGemLevels
                     afterOrigin = origin;
                     afterDamage = d.GetTotalDamage();
                 }
+                // 2.2.3: Schwertstoesse von Einherjar Blades (BladeStrike laeuft mit SetupRun) -> Afterburn am Einschlag (SupportFix.cs)
+                else if (curRunAny && !area && runSup[(int)SupportKind.Afterburn] > 0f)
+                    ImpactBurn(e, c, origin, d.GetTotalDamage(), runSup[(int)SupportKind.Afterburn]);
             }
             catch (Exception ex) { Fail("Effekt-Supports", ex); }
         }
@@ -847,6 +867,7 @@ namespace Senfdeckel.PoVGemLevels
                     {
                         Try(failed, "LootCatalog.Load", delegate { harmony.Patch(mLoad, null, Hm("LootLoadPostfix")); });
                         AddAuraLoot(); // falls PoV den Katalog schon geladen hat
+                        MergeUncutLoot(); // 2.0.7
                     }
                     else failed.Add("LootCatalog (Felder) fehlt: Uncut Aura Gem droppt nicht");
                 }
@@ -948,6 +969,8 @@ namespace Senfdeckel.PoVGemLevels
                 mRun = AccessTools.Method(tRuntime, "Run", new[] { tNode, AccessTools.TypeByName("PassiveTree.Gems.GemEvent"), typeof(Player) });
             parts.Add(InitEffects(harmony, failed, tRuntime, tHits));
             parts.Add(InitSpells(harmony, failed)); // 2.0.6
+            parts.Add(InitUncut(harmony, failed)); // 2.0.7
+            parts.Add(InitCutWindow(harmony, failed)); // 2.0.7
             parts.Add(InitTriggers(harmony, failed, tRuntime)); // Stufe 3
             parts.Add(uncutOk ? InitBeyond(harmony, failed) : "Beyond-Haendler aus (kein Uncut Aura Gem)");
             return "Gem-Paket 1.6.0: " + string.Join("; ", parts.ToArray()) + ".";

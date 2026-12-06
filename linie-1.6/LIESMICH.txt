@@ -1,8 +1,0 @@
-﻿Quelle der Linie PoV Gem Extensions 1.6.x fuer PoV 6.0.16 (neben 2.0.x fuer PoV 7 in ..\src), angelegt am 04.12.2026 als
-Kopie von archiv\1.6.0 (bleibt unveraendert eingefroren, = Bau O2, SHA256 B369CDE0...F5A8).
-Aenderungen gegenueber 1.6.0 stehen im Kopf von src\PoVGemLevels.cs (1.6.2: Einherjar Blades mit den Schadensarten der
-Waffe, Nachlegen von Schwertern und Boegen, schnellere Schwerter; Wuensche und Fehlermeldung des Nutzers 04.12.2026).
-Bauen: .\Build-PoVGemLevels.ps1 in diesem Ordner. Icons und Geistermodelle kommen aus Tools\PoVGemLevels\icons und \model,
-die Ausgabe geht nach Tools\PoVGemLevels\dist-1.6\ (dist\ gehoert 2.0.x). Tests: test\ (wie ..\test, Stand 1.6).
-Gegenprobe: derselbe Bau ohne Aenderung ergab IL-gleich mit B369CDE0...F5A8 (nur die zufaellige GUID von
-<PrivateImplementationDetails> weicht ab).

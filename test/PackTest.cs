@@ -205,7 +205,8 @@ public static class PackTest
         int dup = 0;
         foreach (Array arr in new[] { auras, supports, effects, curses })
             foreach (object o in arr) if (!ids.Add((string)F(o, "Id"))) { dup++; Console.WriteLine("    doppelte Id: " + F(o, "Id")); }
-        Ok(effects.Length == 13 && curses.Length == 3 && dup == 0, "Effekte " + effects.Length + ", Flueche " + curses.Length + ", alle Ids eindeutig");
+        Ok(effects.Length == 17 && curses.Length == 5 && dup == 0, // 2.2.0: +4 Effekte, +2 Flueche
+           "Effekte " + effects.Length + ", Flueche " + curses.Length + ", alle Ids eindeutig");
         int holes = 0;
         foreach (object fx in effects) holes += Holes((string)F(fx, "Text"), (IList)F(fx, "Params"), (string)F(fx, "Id"));
         foreach (object c in curses) holes += Holes((string)F(c, "Text"), new List<string> { (string)F(c, "Param"), "duration", "boss" }, (string)F(c, "Id"));
@@ -320,7 +321,8 @@ public static class PackTest
         }
         bool evOk = events.Count == triggers.Length;
         foreach (int ev in events) if (ev < 101) evOk = false; // PoV nutzt 1..6
-        Ok(triggers.Length == 11 && tdup == 0 && evOk, "Trigger " + triggers.Length + ", Ids eindeutig, Ereignisse 101.." + (100 + triggers.Length) + " ohne Ueberschneidung mit PoV");
+        Ok(triggers.Length == 12 && tdup == 0 && evOk, // 2.2.0: Ragnar's Destiny (112)
+           "Trigger " + triggers.Length + ", Ids eindeutig, Ereignisse 101.." + (100 + triggers.Length) + " ohne Ueberschneidung mit PoV");
         int tholes = 0;
         foreach (object t in triggers) tholes += Holes((string)F(t, "Text"), new List<string> { "gain", "energy", "cooldown" }, (string)F(t, "Id"));
         Ok(tholes == 0, "Trigger-Texte (2.0.0 Energie): nur {gain}, {energy}, {cooldown}");

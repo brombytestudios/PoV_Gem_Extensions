@@ -115,10 +115,17 @@ public static class SpellTest
         flag.SetValue(null, false);
         bool runOriginal = (bool)p.GetMethod("KeepPrefix", S).Invoke(null, a);
         Ok(runOriginal && Is(a[0], "m_pierce", 54f, "m_frost", 75f), "ohne Base-Flag: PoVs Keep laeuft (Sperren und andere Aufrufer bleiben)");
+        FieldInfo takesF = p.GetField("spellTakes", S); // 2.2.1: Arten des Gems aus SpellBasePrefix
         flag.SetValue(null, true);
+        if (takesF != null) takesF.SetValue(null, Blunt | Fire);
         a = new object[] { crystal, Enum.ToObject(tDt, Blunt | Fire) };
         runOriginal = (bool)p.GetMethod("KeepPrefix", S).Invoke(null, a);
         Ok(!runOriginal && Is(a[0], "m_fire", 129f), "mit Base-Flag: Keep ersetzt, Ergebnis 129 Feuer");
+        // 2.2.1 (PoV 7.2: SpellGems.Base ruft Keep danach je geliehener Art): der zweite Keep laeuft wie PoV
+        a = new object[] { crystal, Enum.ToObject(tDt, Spirit) };
+        Ok(!(bool)flag.GetValue(null) && (bool)p.GetMethod("KeepPrefix", S).Invoke(null, a), "zweiter Keep in Base (geliehene Art Geist): PoVs Keep laeuft, keine zweite Umwandlung");
+        flag.SetValue(null, true);
+        if (takesF != null) takesF.SetValue(null, 999);
         a = new object[] { crystal, Enum.ToObject(tDt, 999) };
         Ok((bool)p.GetMethod("KeepPrefix", S).Invoke(null, a), "Arten 999 ('alle'): PoVs Keep laeuft");
         flag.SetValue(null, false);

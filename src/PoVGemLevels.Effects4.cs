@@ -45,7 +45,7 @@ namespace Senfdeckel.PoVGemLevels
             dir.Normalize();
             Vector3 start = from + dir * 0.8f;
             var d = new HitData.DamageTypes();
-            d.m_blunt = WeaponBase(me, ev) * V(def, "share", rank) * More(fDamageMore, mods);
+            d.m_blunt = WeaponBase(me, ev) * FxNow(def, "share", rank, mods, e, null);
             Heart(ref d, mods, me, self);
             int steps = Mathf.Clamp(Mathf.CeilToInt(len / 2f), 2, 6);
             for (int i = 1; i <= steps; i++)
@@ -76,7 +76,7 @@ namespace Senfdeckel.PoVGemLevels
             GameObject prefab = ZNetScene.instance.GetPrefab(shot);
             if (prefab == null || prefab.GetComponent<Projectile>() == null) return;
             var d = (HitData.DamageTypes)fEvHitDamage.GetValue(ev);
-            d.Modify(V(def, "share", rank) * More(fDamageMore, mods));
+            d.Modify(FxNow(def, "share", rank, mods, e, null));
             int n = Mathf.Max(1, Mathf.RoundToInt(P(def, "count"))) + ExtraProjectiles(e);
             float r = Radius(e, P(def, "radius"));
             var t = fEvTarget.GetValue(ev) as Character;

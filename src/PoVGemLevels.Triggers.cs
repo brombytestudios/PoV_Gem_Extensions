@@ -40,7 +40,7 @@ namespace Senfdeckel.PoVGemLevels
         // Interne Ereignis-Codes (RPC zwischen Besitzer des Gegners und Angreifer); bei PoV laufen sie als Custom-Ereignis mit
         // der Gem-Id als Namen.
         const int EvKill = 101, EvStruck = 102, EvDodge = 103, EvLastStand = 104, EvStagger = 105, EvKillPoison = 106, EvKillChill = 107,
-                  EvKillShock = 108, EvCast = 109, EvSneak = 110, EvRhythm = 111;
+                  EvKillShock = 108, EvCast = 109, EvSneak = 110, EvRhythm = 111, EvDestiny = 112; // EvDestiny: 2.2.0
         const int EvCustom = 7;          // PoV 7: TriggerEvent.Custom
         const float RhythmStep = 0.6f;   // Battle Rhythm: Energie je Takt im Kampf
         const float CastGap = 0.3f;      // On Spell Cast: hoechstens ein Zauber je 0,3 s zaehlt
@@ -92,6 +92,12 @@ namespace Senfdeckel.PoVGemLevels
                             "While you are in combat, adds {gain} " + EnergyLink + " every 0.6 s without an action of your own. At {energy} " +
                             "energy it triggers the next spell next to it, in turn.",
                             "The drum does not ask for permission."),
+            // 2.2.0 (PoVGemLevels.Gems22.cs): beim Besitzer des Gegners erkannt (RPC_Damage), per RPC zum Angreifer
+            new TriggerSpec(DestinyId, "Ragnar's Destiny", EvDestiny, 7, 1048576, 25f, 0.5f, "v2:general-combat",
+                            "Each of your hits against a boss, or against an enemy with more maximum health than you, adds {gain} " +
+                            EnergyLink + ". At {energy} energy it triggers the next spell next to it at that enemy, in turn, at most every " +
+                            "{cooldown} s.",
+                            "Greater foes, greater sagas."),
         };
 
         static readonly Dictionary<object, TriggerSpec> triggerByDef = new Dictionary<object, TriggerSpec>();
@@ -229,6 +235,9 @@ namespace Senfdeckel.PoVGemLevels
                 fEvPos.SetValue(e, pos);
                 fEvBoss.SetValue(e, boss);
                 if (kind == EvSneak) fEvCrit.SetValue(e, true);
+                if (kind == EvDestiny) // 2.2.0: Diagnose je Ausloesung
+                    log.LogInfo("[Gem-Diag] Ragnar's Destiny: Weg Treffer gegen " + Utils.GetPrefabName(t.gameObject) + (boss ? " (Boss)" : " (max. Leben " +
+                                maxHp.ToString("0") + " > deins " + me.GetMaxHealth().ToString("0") + ")") + ", Energie an PoV (GemRuntime.Fire), Kosten - (Trigger)");
                 fEvAction.SetValue(e, Time.frameCount);
                 combatAt = Time.time;
                 FireEvent(e);

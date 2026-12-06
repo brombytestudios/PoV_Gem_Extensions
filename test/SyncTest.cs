@@ -48,7 +48,7 @@ static class SyncTest
                           ", syncedEntries: " + p.GetField("syncedEntries", S).GetValue(null));
 
         // Erwartung: alles synchron ausser Anzeigename und Level-up-Meldungen
-        var localOnly = new HashSet<string> { "2 - Gem levels/Level-up messages" }; // 2.0.0: Kapazitaets-Gem und Migrations-Marker weg
+        var localOnly = new HashSet<string> { "2 - Gem levels/Level-up messages", "10 - Cut window/Compact cut window" }; // 2.0.7: Fenster je Spieler // 2.0.0: Kapazitaets-Gem und Migrations-Marker weg
         int synced = 0, local = 0, wrong = 0;
         var perSection = new SortedDictionary<string, int>();
         foreach (ConfigDefinition d in cfg.Keys)
@@ -61,7 +61,7 @@ static class SyncTest
             if (s != want) { wrong++; Console.WriteLine("    " + (s ? "synchron, sollte lokal sein: " : "lokal, sollte synchron sein: ") + id); }
         }
         foreach (KeyValuePair<string, int> kv in perSection) Console.WriteLine("    synchron in '" + kv.Key + "': " + kv.Value);
-        Ok(wrong == 0 && synced == 66 && local == 1, "Jotunn IsSyncable: " + synced + " synchron (erwartet 66 = 1 Spell-Gems (2.0.6) + 42 (2.0.0: 3 Boss-Schalter und 3 Kapazitaets-Gem-Werte raus, Cut levels dazu) + 9 Reserven + 2 Uncut Aura Gem + 3 Quiet Mind/Tempered Facet + 1 Beyond + 8 Geisterwaffen (2.0.2: 2 Obergrenzen dazu)), " + local + " lokal (erwartet 1)");
+        Ok(wrong == 0 && synced == 68 && local == 2, "Jotunn IsSyncable: " + synced + " synchron (erwartet 68 = 1 Projektile (2.0.12) + 1 Uncut Gem (2.0.7) + 1 Spell-Gems (2.0.6) + 42 (2.0.0: 3 Boss-Schalter und 3 Kapazitaets-Gem-Werte raus, Cut levels dazu) + 9 Reserven + 2 Uncut Aura Gem + 3 Quiet Mind/Tempered Facet + 1 Beyond + 8 Geisterwaffen (2.0.2: 2 Obergrenzen dazu)), " + local + " lokal (erwartet 2: Level-up-Meldungen, Schleiffenster)");
         bool tagsOk = true;
         foreach (ConfigDefinition d in cfg.Keys) if (cfg[d].Description.Tags == null) tagsOk = false;
         Ok(tagsOk, "keine Beschreibung mit Tags = null (Jotunn ruft Tags.FirstOrDefault auf)");

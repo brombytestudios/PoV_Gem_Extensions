@@ -24,7 +24,8 @@ namespace Senfdeckel.PoVGemLevels
         static ConfigEntry<bool> cfgSpellConvert;
         static MethodInfo mSpellBase, mSpellKeep, mDescribe;
         static FieldInfo fDefTakes, fDefTagsSp;
-        static bool spellConvert; // nur waehrend SpellGems.Base eines Gems mit Waffen-Arten
+        static bool spellConvert; // nur waehrend SpellGems.Base eines Gems mit Waffen-Arten, nur fuer dessen ersten Keep
+        static int spellTakes;    // 2.2.1: Arten des Gems in diesem Base-Aufruf
 
         static void BindSpellConfig(ConfigFile cfg)
         {
@@ -142,23 +143,36 @@ namespace Senfdeckel.PoVGemLevels
         static void SpellBasePrefix(object __0)
         {
             spellConvert = false;
+            spellTakes = 0;
             if (!SpellConvertOn || __0 == null) return;
             try
             {
                 object gi = nodeGem(__0);
-                spellConvert = SpellTypedDef(gi != null ? giDef(gi) : null);
+                object def = gi != null ? giDef(gi) : null;
+                spellConvert = SpellTypedDef(def);
+                spellTakes = spellConvert ? DefTakes(def) : 0;
             }
             catch (Exception) { spellConvert = false; }
         }
 
-        static void SpellBaseFinalizer() { spellConvert = false; }
+        static void SpellBaseFinalizer() { spellConvert = false; spellTakes = 0; }
+
+        // 2.2.1: Umwandeln nur beim ersten Keep in Base und nur fuer die Arten des Gems. PoV 7.2 ruft Keep in Base danach noch je
+        // geliehener Art auf (Borrowed-Supports, SupportMods.WeaponShare: nur diese eine Art, x Anteil); dort darf der uebrige
+        // Waffenschaden nicht noch einmal umgewandelt werden, sonst zaehlte der Leih-Anteil den ganzen Waffenschaden.
+        internal static bool KeepConverts(bool active, int takes, int gemTakes)
+        {
+            return active && takes != 0 && takes != DtAllPoV && takes == gemTakes;
+        }
 
         // Prefix an StaffSpells.Keep(ref DamageTypes, DamageType): ersetzt den Filter nur waehrend SpellGems.Base
         static bool KeepPrefix(ref HitData.DamageTypes __0, HitData.DamageType __1)
         {
             if (!spellConvert) return true;
             int takes = (int)__1;
-            if (takes == 0 || takes == DtAllPoV) return true;
+            bool convert = KeepConverts(spellConvert, takes, spellTakes);
+            spellConvert = false; // nur der erste Keep (PoV 7.0-7.1: der einzige)
+            if (!convert) return true;
             __0 = SpellTyped(__0, takes);
             return false;
         }

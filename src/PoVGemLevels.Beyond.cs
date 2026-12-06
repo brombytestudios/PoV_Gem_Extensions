@@ -91,14 +91,14 @@ namespace Senfdeckel.PoVGemLevels
                 var items = new List<object>();
                 object effect = null;
                 bool have = false;
+                bool want = cfgBeyondAura.Value && !UnifiedOn; // 2.0.7: mit dem Uncut Gem kein eigenes Aura-Angebot
                 foreach (object o in inner)
                 {
                     string pf = o != null ? fOfferPrefab.GetValue(o) as string : null;
-                    if (pf == UncutAura) { have = true; if (!cfgBeyondAura.Value) continue; }
+                    if (pf == UncutAura) { have = true; if (!want) continue; }
                     items.Add(o);
                     if (pf == UncutEffect && effect == null) effect = o;
                 }
-                bool want = cfgBeyondAura.Value;
                 if (want == have) { LogBeyond(want, effect); return; }
                 if (want)
                 {

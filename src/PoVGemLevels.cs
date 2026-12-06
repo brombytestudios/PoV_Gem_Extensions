@@ -1,6 +1,66 @@
 // PoV Gem Extensions (Ordner, DLL und GUID heissen weiter PoVGemLevels): Gem-Level ueber Rang 5 (Kapazitaets-Gem bis 1.6.x),
 // eigene Auren, Supports, Effekte und Flueche fuer Path of Valheiman 7.0.1 (Valheim 1.0.32).
 //
+// 2.2.4 (06.12.2026, Entscheidung des Nutzers 13:00, Variante B): Mjoelnir brennt mit Afterburn aus Schlag + Blitz (der Keulenschlag
+// zaehlt fuer die Brandflaeche wie ein Flaechentreffer, PoV bekommt ihn unveraendert). Linie 2.2.3 liegt eingefroren in
+// Tools\PoVGemLevels\linie-2.2.3, Bau nach dist-2.2.4.
+//
+// 2.2.3 (06.12.2026, Entscheidung des Nutzers 11:40 ueber den Hauptchat): Afterburn wirkt an Einherjar Blades und Mjoelnir. Ihre
+// Treffer bleiben fuer PoV Einzeltreffer (kein versteckter Flaechen-Mehrschaden); GE legt die Brandflaeche am Einschlag und
+// sammelt bei vielen Treffern den Schaden (hoechstens alle 3 s eine Flaeche), siehe PoVGemLevels.SupportFix.cs. Linie 2.2.2
+// liegt eingefroren in Tools\PoVGemLevels\linie-2.2.2, Bau nach dist-2.2.3.
+//
+// 2.2.2 (06.12.2026, Entscheidung des Nutzers ueber den Hauptchat): Einherjar Blades und Mjoelnir tragen Tag Area wie Astrid's Lead,
+// damit Suchradius bzw. Sprungweite unter PoV 7.2 weiter mit Flaeche wachsen. Linie 2.2.1 liegt eingefroren in
+// Tools\PoVGemLevels\linie-2.2.1, Bau nach dist-2.2.2.
+//
+// 2.2.1 (06.12.2026, Auftrag Hauptchat: Bau T geht von PoV 7.1.2 auf 7.2.1): dieselbe DLL laeuft unter PoV 7.0.2, 7.1.2 und 7.2.1.
+// GemHits.DealPeriodic hat seit 7.2.0 einen 5. Parameter (Node), die 4er-Fassung fehlt -> DealPeriodicOf nimmt beide (sonst
+// fehlte unter 7.2.x Living Pyre ganz). Linie 2.2.0 liegt eingefroren in Tools\PoVGemLevels\linie-2.2.0, Bau nach dist-2.2.1.
+//
+// 2.2.0 (05.12.2026, Wunsch des Nutzers ueber den Hauptchat: neun Skill-Gems nach Namen, Wirkung frei): Angriffe Mjoelnir (Keulen)
+// und Bjoern's Ironfist (Faeuste) als PoV-Techniken, Zauber Odin's Wrath, Black Hole, Freya's Touch, Astrid's Lead (Movement),
+// Trigger Ragnar's Destiny, Flueche Doom und Damnation (PoVGemLevels.Gems22.cs, Docs\SkillGems-2.2-Entwurf.md). Je Ausloesung
+// eine Zeile "[Gem-Diag]". Linie 2.1.3 liegt eingefroren in Tools\PoVGemLevels\linie-2.1.3, Bau nach dist-2.2.
+//
+// 2.1.0 (05.12.2026, Entscheidung des Nutzers ueber den Hauptchat: "Alle wie Entwurf"): Die 16 Waffen von Magic_Supremacy
+// verleihen Skill-Gems wie PoVs Staebe: 6 haengen an PoV-Zaubern, 10 bekommen eigene Gems mit Sonderwirkung; Crystaldraw mit
+// Zieh-Salve, Prime Monolith und Thundersurge als Einzelschuss (PoVGemLevels.MsStaves.cs, DocsMS-Staebe-Bau-2.1.md).
+// Linie 2.0.12 (Bau S, ohne Staebe) liegt eingefroren in ToolsPoVGemLevelsinie-2.0.12.
+//
+// 2.0.12 (05.12.2026, Wunsch des Nutzers aus dem Live-Spiel, Auftrag Hauptchat): Ein Angriff mit mehreren Projektilen kostet
+// Ausdauer und Eitr nur einmal. PoVs ProjectileMods.VolleyResources zog je Zusatz-Projektil noch einmal die Angriffskosten ab,
+// MeadJarl.Release je Zusatz-Wurf (Details und Config "11 - Projectiles" in PoVGemLevels.Volley.cs).
+//
+// 2.0.11 (05.12.2026, Wunsch des Nutzers aus dem Live-Spiel, Auftrag Hauptchat): Unsere Tooltip-Zeile mit allen passenden Supports
+// heisst jetzt "Compatible supports (n)" (neuer Schluessel gem.prop.compatible-supports) statt "Supported by (n)". PoVs eigene
+// Zeile "Supported by" unter "Working" (gem.ui.supported) zeigt die Supports, die in der Reihe stecken; der gleiche Name verwirrte.
+// Liste und Logik unveraendert.
+//
+// 2.0.10 (05.12.2026, Wunsch des Nutzers nach Spieltest 4, Auftrag Hauptchat): Der Tooltip eines gesteckten, wirkenden Gems
+// zeigt den Wert, der gerade wirkt, mit Supports der Reihe und Baum/Ausruestung: im Text "(now X)" hinter jedem betroffenen
+// Wert, darunter die Herkunft. Eine Quelle der Wahrheit: Wirkung und Anzeige rufen dieselben Funktionen (AuraNow/ZoneNow fuer
+// eigene Auren, FxNow fuer eigene Effekte, PoVs Formel P x GemAuras.Strength fuer PoVs Rune/Endurance/Renewal/Poison-Aura,
+// per IL-Test gegen PoVs Pulse geprueft). Siehe PoVGemLevels.Now.cs.
+//
+// 2.0.9 (05.12.2026, Spieltest 2.0.8, Auftrag Hauptchat):
+// - Suchfeld des Schleiffensters: solange es den Fokus hat, wirkt keine Spieltaste (Ursache "I schliesst das Inventar":
+//   AdventureBackpacks "Open Backpack = I" kennt als Texteingabe nur TextInput.IsVisible). Esc/Enter wie PoVs Suchfeld
+//   (PoVGemLevels.CutKeys.cs).
+// - Mit SeneaL UI: SeneaLs Item-Tooltip an Kacheln und Heben-Knoepfen, Kacheln als SeneaL-Slot; ohne SeneaL PoVs Tooltip und
+//   Kachel (PoVGemLevels.CutSenTip.cs, nur Reflection).
+//
+// 2.0.8 (05.12.2026, Spieltest und Screenshot-Sonde, Auftrag Hauptchat):
+// - Das Schleiffenster liegt, solange es offen ist, ueber dem Chat-Panel von Clans (bei offenem Inventar sichtbar und klickfest),
+//   per Sortierung statt Position (PoVGemLevels.CutWindow.cs).
+// - Mit SeneaL API + Theme in SeneaL-Optik, sonst PoVs Holz; nur Reflection, keine Abhaengigkeit (PoVGemLevels.CutSkin.cs).
+// - Swift Steel / Swift Fury wachsen mit dem Rang: PoVs GemCatalog.Value hielt "speed" fest (rankFree), jetzt GemDef.Grows.
+//   Swift Steel: nur der Tooltip war falsch (Aura-Puls skaliert ueber GemAuras.Strength); Swift Fury: Tooltip und Wirkung.
+//
+// 2.0.7 (05.12.2026, Wunsch des Nutzers): ein "Uncut Gem" statt vier Rohstein-Sorten (Altbestand wird umgewandelt, gleiche
+// Drop-Summe, PoVGemLevels.Uncut.cs) und ein neues Schleiffenster mit Kategorien, Suche, Element-Leiste und Seiten statt Scrollen,
+// auch statt der SeneaL-Liste (PoVGemLevels.CutWindow.cs). PoVs Schneide-Logik bleibt (GemCut.Cut/Raise, PoVs Kandidatenliste).
+//
 // 2.0.6 (Spieltest 04.12.2026, Nutzer: "mit dem Bogen (der auch ein Staff ist) funktioniert zwar die animation aber nicht der
 //   damage ... uebergreifend fuer alle Staffs fixen"): PoVs Spell-Gems mit "Takes from the weapon" behalten die passenden Arten,
 //   der uebrige Waffenschaden zaehlt als Art des Gems, wo PoV den Spell ausloest (SpellGems.Base). Texte und Tooltip-Zeile
@@ -147,7 +207,7 @@ namespace Senfdeckel.PoVGemLevels
     {
         public const string PluginGuid = "senfdeckel.povgemlevels"; // bleibt, damit nie zwei Fassungen zugleich laden
         public const string PluginName = "PoV Gem Extensions";
-        public const string PluginVersion = "2.0.6";
+        public const string PluginVersion = "2.2.4";
         const string PovGuid = "treextr.pathofvalheiman";
         const string JotunnGuid = "com.jotunn.jotunn";
 
@@ -213,6 +273,8 @@ namespace Senfdeckel.PoVGemLevels
             public AuraSpec P(string param, float value, bool pct) { Params.Add(param); Values.Add(value); Pcts.Add(pct); return this; }
             public AuraSpec M(string stat, string param, int over) { ModStats.Add(stat); ModParams.Add(Params.IndexOf(param)); ModOvers.Add(over); ModNegs.Add(false); return this; }
             public AuraSpec MN(string stat, string param) { M(stat, param, -1); ModNegs[ModNegs.Count - 1] = true; return this; }
+            public readonly List<string> Grows = new List<string>(); // 2.0.8: Werte, die trotz PoVs rankFree-Namen wachsen
+            public AuraSpec G(string param) { Grows.Add(param); return this; }
             public AuraSpec T(long tags) { Tags = tags; return this; }
             public AuraSpec Z(ZoneKind zone) { Zone = zone; return this; }
         }
@@ -255,16 +317,16 @@ namespace Senfdeckel.PoVGemLevels
             Aura("senf-carry-aura", "Broad Shoulders", "carry weight", "carry", 60f, false, "CarryWeightFlat", -1, "v2:steadfast",
                  "What the shield-wall carries, no one carries alone."),
             Aura("senf-haste-aura", "Swift Steel", "attack speed", "speed", 0.08f, true, "AttackSpeedPct", -1, "v2:strikes",
-                 "The second strike lands before the first is felt."),
+                 "The second strike lands before the first is felt.").G("speed"), // 2.0.8: Tooltip wie die Wirkung (Rang 5 = x1,4)
             Aura("senf-slam-aura", "Groundbreaker", "increased area of effect of slams", "slam", 0.2f, true, "AreaPct", SubjSlam, "v2:area",
                  "The earth remembers every blow."),
             new AuraSpec("senf-attr-aura", "Threefold Gift",
                          "The bearer and allies within {radius} m have +{attributes} to Strength, Dexterity and Intelligence.",
                          "defeated_eikthyr", "Eikthyr", "rune-aura", "v2:auras", "Body, hand and mind, each a little more.")
-                .P("attributes", 8f, false).M("AttrMight", "attributes", -1).M("AttrFinesse", "attributes", -1).M("AttrSpirit", "attributes", -1),
+                .P("attributes", 8f, false).M("AttrStrength", "attributes", -1).M("AttrDexterity", "attributes", -1).M("AttrIntelligence", "attributes", -1),
             Aura("senf-fire-aura", "Forge Breath", "increased fire damage", "fire", 0.15f, true, "DamagePct", SubjFire, "v2:fire",
                  "The forge never sleeps."),
-            Aura("senf-cold-aura", "Rime Breath", "increased cold damage", "cold", 0.15f, true, "DamagePct", SubjFrost, "v2:cold",
+            Aura("senf-cold-aura", "Rime Breath", "increased frost damage", "cold", 0.15f, true, "DamagePct", SubjFrost, "v2:cold",
                  "Every exhale hangs in the air."),
             Aura("senf-lightning-aura", "Thunderhead", "increased lightning damage", "lightning", 0.15f, true, "DamagePct", SubjLightning, "v2:shock",
                  "The sky leans closer to listen."),
@@ -450,7 +512,7 @@ namespace Senfdeckel.PoVGemLevels
                             "Supported effects can strike critically with your critical strike chance plus {crit}; they deal {less} less damage.",
                             "A finer cut catches more light.") { Accepts = 1 },
             new SupportSpec("senf-frost-infusion", "Frost Infusion", SupportKind.FrostInfusion, null, 0f, true, null, 0f, "v2:cold",
-                            "Supported effects deal all their damage as cold damage.", "Winter takes whatever you give it.") { Accepts = 1 },
+                            "Supported effects deal all their damage as frost damage.", "Winter takes whatever you give it.") { Accepts = 1 },
             new SupportSpec("senf-storm-infusion", "Storm Infusion", SupportKind.StormInfusion, null, 0f, true, null, 0f, "v2:shock",
                             "Supported effects deal all their damage as lightning damage.", "Every blow carries the storm.") { Accepts = 1 },
             new SupportSpec("senf-afterburn", "Afterburn", SupportKind.Afterburn, "burn", 0.1f, true, "less", 0.15f, "v2:ground-burning",
@@ -710,6 +772,9 @@ namespace Senfdeckel.PoVGemLevels
             if (mArt != null && iconKeys.Count > 0)
                 Try(failed, "GemArt.Art", delegate { harmony.Patch(mArt, Hm("ArtPrefix")); });
             string packInfo = InitPack(harmony, failed); // 1.6.0: Uncut Aura Gem, Zonen-Auren, Effekt-Supports
+            string nowInfo = InitNow(harmony, failed); // 2.0.10: wirkende Werte im Tooltip
+            string volleyInfo = InitVolley(harmony, failed); // 2.0.12: eine Zahlung je Angriff, egal wie viele Projektile
+            string msInfo = InitMs(harmony, failed); // 2.1.0: Magic_Supremacy-Staebe verleihen Skill-Gems
 
             int povRows = 0, povFound = 0;
             foreach (ReserveRow r in Reserves)
@@ -731,6 +796,9 @@ namespace Senfdeckel.PoVGemLevels
                            ", Tooltip-Stellen: " + rowSites + ". Gem-Level " + (gemOn ? "an (bis " + gemMax + ")" : "aus") +
                            ", Level-Deckel durch Kapazitaet " + (capCheckOff ? "AUS (PoV-ResolveNow fehlt)" : "an") + ".");
             Logger.LogInfo(packInfo);
+            Logger.LogInfo(nowInfo);
+            Logger.LogInfo(volleyInfo);
+            Logger.LogInfo(msInfo);
             Logger.LogInfo("PoV " + povApiVersion + ": " + registered + " Gems ueber GemCatalog.Register angemeldet" +
                            (registerFailed.Count > 0 ? ", FEHLT: " + string.Join(", ", registerFailed.ToArray()) : "") +
                            ". Schneiden: " + UnlockSummary() + ".");
@@ -806,6 +874,8 @@ namespace Senfdeckel.PoVGemLevels
         {
             if (raiseCheck && Time.realtimeSinceStartup >= raiseAt) ProcessRaises(); // 1.5.0: Level-Deckel
             PackTick(); // 1.6.0
+            MsTick(); // 2.1.0: Wirkungen der MS-Stab-Gems
+            Gems22Tick(); // 2.2.0: Folgetreffer, Black Hole, Freya's Touch, Doom
             if (!cfgDirty) return;
             float now = Time.realtimeSinceStartup;
             if (cfgReloadAt <= 0f) { cfgReloadAt = now + 1f; return; } // kurz warten, bis die Datei fertig geschrieben ist
@@ -954,6 +1024,9 @@ namespace Senfdeckel.PoVGemLevels
             BindBeyondConfig(cfg); // 1.6.0: Uncut Aura Gem beim Beyond-Haendler
             BindGhostConfig(cfg); // 1.6.0 Stufe 5: Werte der Geisterwaffen (synchron)
             BindSpellConfig(cfg); // 2.0.6: Spell-Gems, uebriger Waffenschaden zaehlt als Gem-Art
+            BindUncutConfig(cfg); // 2.0.7: ein Uncut Gem fuer alles
+            BindCutWindowConfig(cfg); // 2.0.7: Schleiffenster mit Suche, Kategorien, Seiten
+            BindVolleyConfig(cfg); // 2.0.12: Projektil-Kosten einmal je Angriff
             ApplyConfig();
             EventHandler changed = delegate { ApplyConfig(); InvalidateBoard(); };
             cfgGemOn.SettingChanged += changed;
@@ -1018,6 +1091,7 @@ namespace Senfdeckel.PoVGemLevels
             fCatColours = AccessTools.Field(tCat, "gemColours");
             fDefNotInDrops = AccessTools.Field(tGemDef, "NotInDrops");
             fDefFlavor = AccessTools.Field(tGemDef, "Flavor");
+            fDefGrows = AccessTools.Field(tGemDef, "Grows"); // 2.0.8
             mCatS = AccessTools.Method(tCat, "S");
             mCatFind = AccessTools.Method(tCat, "Find", new[] { typeof(string) });
             mCatOfPrefab = AccessTools.Method(tCat, "OfPrefab", new[] { typeof(string) });
@@ -1170,14 +1244,14 @@ namespace Senfdeckel.PoVGemLevels
             mCastScope = AccessTools.Method(tCast, "Scope", new[] { tGemDef });
             mPeriodic = AccessTools.Method(tCast, "Periodic", new[] { typeof(HitData.DamageTypes).MakeByRefType(), tNode });
             mEnemiesNear = AccessTools.Method(tRuntime, "EnemiesNear", new[] { typeof(Vector3), typeof(float), typeof(Player) });
-            mDealPeriodic = AccessTools.Method(tHits, "DealPeriodic", new[] { typeof(Character), typeof(Player), typeof(HitData.DamageTypes), typeof(HitData.HitType) });
+            mDealPeriodic = DealPeriodicOf(tHits);
             mStatGet = AccessTools.Method(tStatSet, "Get", new[] { tStat });
             mBearerOnly = AccessTools.Method(tAuras, "BearerOnly", new[] { tNode });
             var all = new object[] { mCastOwn, mPeriodic, mEnemiesNear, mDealPeriodic, mStatGet };
             string[] names = "GemCast.Own,GemCast.Periodic,GemRuntime.EnemiesNear,GemHits.DealPeriodic,StatSet.Get".Split(',');
             for (int i = 0; i < all.Length; i++) if (all[i] == null) return names[i];
-            try { intStat = Enum.Parse(tStat, "AttrSpirit"); } // im Spiel "Intelligence"
-            catch (Exception) { return "Stat AttrSpirit"; }
+            try { intStat = StatOf("AttrIntelligence"); } // im Spiel "Intelligence" (bis PoV 7.1.0 AttrSpirit, 2.2.0: beide)
+            catch (Exception) { return "Stat AttrIntelligence/AttrSpirit"; }
             // Krit wie bei PoVs Gem-Treffern: Chance ueber CriticalHits.Weapon, Multiplikator 1,5 + Bonus (CriticalHits.Scale)
             Type tCrit = AccessTools.TypeByName("PassiveTree.CriticalHits");
             Type tProfile = mCastProfile != null ? mCastProfile.ReturnType : null;
@@ -1221,6 +1295,9 @@ namespace Senfdeckel.PoVGemLevels
             mLooksTick = AccessTools.Method(tLooks, "Tick", Type.EmptyTypes);
             MethodInfo mUpd = AccessTools.Method(tLooks, "Update", new[] { tRig, typeof(Player), typeof(bool), typeof(float), typeof(bool),
                                                                            typeof(Vector3), typeof(bool), typeof(float), typeof(float) });
+            // 2.2.0: ab PoV 7.1.1 mit "bool plain" (Aura-Effekt-Schalter im Aussehen-Fenster); fuer eigene Auren false = volle Optik wie bisher
+            if (mUpd == null) mUpd = AccessTools.Method(tLooks, "Update", new[] { tRig, typeof(Player), typeof(bool), typeof(float), typeof(bool),
+                                                                        typeof(Vector3), typeof(bool), typeof(float), typeof(float), typeof(bool) });
             MethodInfo mGround = AccessTools.Method(tLooks, "GroundUnder", new[] { typeof(Vector3), typeof(bool).MakeByRefType() });
             MethodInfo mMax = AccessTools.Method(tLooks, "MaxLife", new[] { tRig });
             fRigLook = AccessTools.Field(tRig, "Look"); fRigRoot = AccessTools.Field(tRig, "Root"); fRigId = AccessTools.Field(tRig, "Id");
@@ -1289,6 +1366,64 @@ namespace Senfdeckel.PoVGemLevels
         }
 
         // Delegat auf eine (auch private) statische Methode; ein erster object-Parameter wird auf ihren Typ gecastet.
+        // 2.2.0: Argumente fuer MethodInfo.Invoke um neue Parameter am Ende ergaenzen (Standardwert der Signatur, sonst null/default).
+        // 2.2.1 (PoV 7.2.0+: GemHits.DealPeriodic hat einen 5. Parameter "Node e = null"; die 4er-Fassung gibt es nicht mehr):
+        // erst die alte Fassung (bis 7.1.x), sonst die neue. Aufrufe gehen ueber PadArgs, der Knoten bleibt null wie bei PoVs eigener
+        // Schnittstelle fuer fremde Auren (Valheiman.Api.AuraPulse.DamageOverTime): kein GemHits.Applying, also kein DotApplied-
+        // Ereignis und keine Ernte fuer Living Pyre, genau wie unter 7.0.2/7.1.2.
+        internal static MethodInfo DealPeriodicOf(Type tHits)
+        {
+            if (tHits == null) return null;
+            MethodInfo m = AccessTools.Method(tHits, "DealPeriodic", new[] { typeof(Character), typeof(Player), typeof(HitData.DamageTypes), typeof(HitData.HitType) });
+            if (m != null) return m;
+            foreach (MethodInfo c in AccessTools.GetDeclaredMethods(tHits))
+            {
+                if (c.Name != "DealPeriodic") continue;
+                ParameterInfo[] ps = c.GetParameters();
+                if (ps.Length < 5 || ps[0].ParameterType != typeof(Character) || ps[1].ParameterType != typeof(Player) ||
+                    ps[2].ParameterType != typeof(HitData.DamageTypes) || ps[3].ParameterType != typeof(HitData.HitType)) continue;
+                bool tailOptional = true;
+                for (int i = 4; i < ps.Length; i++) if (!ps[i].IsOptional && ps[i].ParameterType.IsValueType) tailOptional = false;
+                if (tailOptional) return c;
+            }
+            return null;
+        }
+
+        static object[] PadArgs(MethodInfo m, object[] a)
+        {
+            ParameterInfo[] ps = m.GetParameters();
+            if (a.Length >= ps.Length) return a;
+            var r = new object[ps.Length];
+            Array.Copy(a, r, a.Length);
+            for (int i = a.Length; i < ps.Length; i++)
+                r[i] = ps[i].IsOptional && ps[i].DefaultValue != DBNull.Value ? ps[i].DefaultValue : ps[i].ParameterType.IsValueType ? Activator.CreateInstance(ps[i].ParameterType) : null;
+            return r;
+        }
+
+        // 2.2.0 (PoV 7.1.1+: Attribute heissen AttrStrength/AttrDexterity/AttrIntelligence statt AttrMight/AttrFinesse/AttrSpirit, gleiche
+        // Zahlen 246-248): Stat-Namen in beide Richtungen, der verlangte Name zuerst. So laeuft dieselbe DLL unter 7.0.2 und 7.1.2.
+        internal static readonly string[][] StatAliases =
+        {
+            new[] { "AttrStrength", "AttrMight" }, new[] { "AttrDexterity", "AttrFinesse" }, new[] { "AttrIntelligence", "AttrSpirit" }
+        };
+
+        internal static string[] StatNames(string name)
+        {
+            foreach (string[] pair in StatAliases)
+            {
+                if (pair[0] == name) return new[] { pair[0], pair[1] };
+                if (pair[1] == name) return new[] { pair[1], pair[0] };
+            }
+            return new[] { name };
+        }
+
+        // Wie Enum.Parse(tStat, name), aber mit dem Namen der anderen PoV-Fassung als Rueckfall; wirft wie Enum.Parse, wenn keiner passt.
+        static object StatOf(string name)
+        {
+            foreach (string n in StatNames(name)) if (Enum.IsDefined(tStat, n)) return Enum.Parse(tStat, n);
+            return Enum.Parse(tStat, name);
+        }
+
         static Delegate Call(MethodInfo m, Type delegateType, Type ret, Type[] args)
         {
             var dm = new DynamicMethod("call_" + m.Name, ret, args, typeof(PoVGemLevelsPlugin), true);
@@ -1298,6 +1433,15 @@ namespace Senfdeckel.PoVGemLevels
             {
                 il.Emit(OpCodes.Ldarg, (short)i);
                 if (args[i] == typeof(object) && ps[i].ParameterType != typeof(object)) il.Emit(OpCodes.Castclass, ps[i].ParameterType);
+            }
+            // 2.2.0: neue Parameter am Ende (z. B. AuraLooks.Update "bool plain" ab PoV 7.1.1) bekommen false/0/null
+            for (int i = args.Length; i < ps.Length; i++)
+            {
+                Type t = ps[i].ParameterType;
+                if (t == typeof(float)) il.Emit(OpCodes.Ldc_R4, 0f);
+                else if (t == typeof(bool) || t == typeof(int) || t.IsEnum) il.Emit(OpCodes.Ldc_I4_0);
+                else if (!t.IsValueType) il.Emit(OpCodes.Ldnull);
+                else throw new ArgumentException("Parameter " + ps[i].Name + " (" + t.Name + ") ohne Standardwert");
             }
             il.Emit(OpCodes.Call, m);
             il.Emit(OpCodes.Ret);
@@ -1484,6 +1628,10 @@ namespace Senfdeckel.PoVGemLevels
             { "senf-phantom-bows", 60 },
             // Flueche
             { "senf-curse-mark", 30 }, { "senf-curse-thirst", 45 }, { "senf-curse-grasp", 60 },
+            // 2.2.0: neun Skill-Gems (Docs\SkillGems-2.2-Entwurf.md)
+            { "senf-tech-ironfist", 14 },          // [Final Palm: Faust-Alternativangriff]
+            { "senf-tech-mjolnir", 30 }, { "senf-freyas-touch", 20 }, { "senf-astrids-lead", 30 }, { "senf-ragnars-destiny", 30 },
+            { "senf-odins-wrath", 60 }, { "senf-black-hole", 80 }, { "senf-curse-doom", 45 }, { "senf-curse-damnation", 60 },
         };
         const int CutLevelDefault = 14;
 
@@ -1556,7 +1704,7 @@ namespace Senfdeckel.PoVGemLevels
             a.OverValues = new Array[n];
             for (int i = 0; i < n; i++)
             {
-                try { a.StatValues[i] = Enum.Parse(tStat, a.ModStats[i]); }
+                try { a.StatValues[i] = StatOf(a.ModStats[i]); } // 2.2.0: alte und neue Attributnamen
                 catch (Exception) { log.LogWarning("Aura " + a.Id + ": Stat " + a.ModStats[i] + " fehlt in PoV, dieser Teil wirkt nicht."); continue; }
                 if (a.ModOvers[i] < 0) continue;
                 if (tSubject == null || mModOver == null || !Enum.IsDefined(tSubject, a.ModOvers[i]))
@@ -1580,9 +1728,29 @@ namespace Senfdeckel.PoVGemLevels
             mDefNum.Invoke(d, new object[] { "radius", 8f, false });
             mDefNum.Invoke(d, new object[] { "reserve-share", 0f, true }); // feste Reserve kommt aus ReservePostfix (1.4.1)
             mDefNum.Invoke(d, new object[] { "capacity", 3f, false }); // PoV setzt die Kapazitaet nur im eigenen Katalog-Aufbau
+            MarkGrows(d, a.Grows); // 2.0.8
             if (fDefFlavor != null) fDefFlavor.SetValue(d, a.Flavor);
             Unlock(d);
             return d;
+        }
+
+        // 2.0.8 (Spieltest 05.12., Swift Steel/Swift Fury wuchsen nicht): PoVs GemCatalog.Value laesst Parameter mit Namen aus
+        // GemCatalog.rankFree (speed, duration, cooldown, radius, count ...) nicht mit dem Rang wachsen, ausser sie stehen in
+        // GemDef.Grows. Wirkwerte unter so einem Namen werden hier eingetragen; Dauer, Abklingzeit, Radius bleiben fest.
+        static FieldInfo fDefGrows;
+        static bool warnedGrows;
+
+        static void MarkGrows(object def, IList<string> grows)
+        {
+            if (def == null || grows == null || grows.Count == 0) return;
+            var set = fDefGrows != null ? fDefGrows.GetValue(def) as HashSet<string> : null;
+            if (set == null)
+            {
+                if (!warnedGrows) log.LogWarning("PoVs GemDef.Grows fehlt: Swift Steel/Swift Fury wachsen im Tooltip nicht mit dem Rang.");
+                warnedGrows = true;
+                return;
+            }
+            foreach (string g in grows) set.Add(g);
         }
 
         // Feuer-Aura: Rolle Aura wie Plague Breath (Tags Damage|Area|Fire|Periodic), aus dem Uncut Effect Gem.
@@ -1661,6 +1829,7 @@ namespace Senfdeckel.PoVGemLevels
         // 1.6.0: Auren aus dem Uncut Aura Gem (2.0.0: der Kapazitaets-Gem aus dem Uncut Effect Gem ist weg)
         static void OpensPostfix(string uncut, object g, ref bool __result)
         {
+            if (UnifiedOpens(uncut, g, ref __result)) return; // 2.0.7
             OpensAura(uncut, g, ref __result);
         }
 
@@ -1681,7 +1850,8 @@ namespace Senfdeckel.PoVGemLevels
                 if (ours && (s.Kind == SupportKind.ThousandEdges || s.Kind == SupportKind.PhantomHost))
                 { string tid = defId(__1); __result = s.Kind == SupportKind.ThousandEdges ? tid == StarsId || tid == BladesId : tid == BowsId; return; }
                 // 1.6.0: Effekt-Supports nur an Effekte (Rolle 1), nicht an Auren oder Trigger
-                if (ours && s.ForEffects) { __result = __result && fDefRole != null && Convert.ToInt32(fDefRole.GetValue(__1)) == 1; return; }
+                // 2.0.7: auch an PoV-7-Techniken/Gifts (Rolle 4/5), soweit die Wirkung ueber Treffer laeuft (EffectSupportFits)
+                if (ours && s.ForEffects) { __result = __result && fDefRole != null && EffectSupportFits((int)s.Kind, Convert.ToInt32(fDefRole.GetValue(__1))); return; }
                 string target = defId(__1);
                 AuraSpec za;
                 // 1.6.0: Zonen-Auren (ohne PoV-Buff): Kindled Will und Far Reach passen, Lingering Echo und Battle Hymn nicht
@@ -1830,7 +2000,7 @@ namespace Senfdeckel.PoVGemLevels
                             for (int m = 0; m < a.ModStats.Count; m++)
                             {
                                 if (a.StatValues[m] == null || a.ModParams[m] < 0) continue;
-                                float value = Convert.ToSingle(mDefP.Invoke(def, new object[] { a.Params[a.ModParams[m]] })) * strength;
+                                float value = AuraNow(def, a.Params[a.ModParams[m]], strength); // 2.0.10: dieselbe Formel wie der Tooltip
                                 if (a.ModNegs[m]) value = -value;
                                 list.Add(a.OverValues[m] != null ? mModOver.Invoke(null, new object[] { a.StatValues[m], value, a.OverValues[m] })
                                                                  : cMod.Invoke(new object[] { a.StatValues[m], value, false }));
@@ -1944,7 +2114,7 @@ namespace Senfdeckel.PoVGemLevels
                                 hit.Modify(mult);
                                 if (mMarkCrit != null) { try { mMarkCrit.Invoke(null, new object[] { c }); } catch (Exception) { } }
                             }
-                            mDealPeriodic.Invoke(null, new object[] { c, me, hit, HitData.HitType.Burning });
+                            mDealPeriodic.Invoke(null, PadArgs(mDealPeriodic, new object[] { c, me, hit, HitData.HitType.Burning }));
                         }
                     }
                 }
@@ -2734,8 +2904,10 @@ namespace Senfdeckel.PoVGemLevels
             if (item == null || __result == null) return;
             try
             {
+                AddNow(item, __result); // 2.0.10: wirkende Werte "(now X)" und Herkunft (PoVGemLevels.Now.cs)
                 if (fireDef != null && firePrefabId != null && item.m_dropPrefab != null && item.m_dropPrefab.name == firePrefabId)
                     FireRows(item, __result); // 1.5.0: aktueller Schaden der Feuer-Aura
+                AddSupportedBy(item, __result); // 2.0.7: Zeile mit allen passenden Supports, seit 2.0.11 "Compatible supports (n): ..."
                 if ((!gemOn || Mathf.Clamp(item.m_quality, 1, MaxRank) < MaxRank || !OwnLevels(ItemDef(item)))) return; // 2.0.0
                 string iid = ItemIid(item);
                 float x = iid != null ? ItemXp(item, iid) : 0f;
