@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Baut das Plugin "PoV Gem Levels" nach Tools\PoVGemLevels\dist\Senfdeckel-PoVGemLevels\.
 
@@ -21,7 +21,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$root = Split-Path -Parent (Split-Path -Parent $here)
+$root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $here)) # linie-2.3.3: eine Ebene tiefer
 $src = Join-Path $here 'src'
 $out = if ($OutDir) { $OutDir } else { Join-Path $here 'dist\Senfdeckel-PoVGemLevels' }
 
