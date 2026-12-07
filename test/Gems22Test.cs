@@ -89,7 +89,7 @@ public static class Gems22Test
         foreach (object o in (Array)SF("CurseSpecs")) { string id = (string)F(o, "Id"); if (Array.IndexOf(Ids, id) >= 0) { byId[id] = o; kindOf[id] = "Curse"; } }
         foreach (object o in (Array)SF("Triggers")) { string id = (string)F(o, "Id"); if (Array.IndexOf(Ids, id) >= 0) { byId[id] = o; kindOf[id] = "Trigger"; } }
         Ok(Ids.All(byId.ContainsKey), "alle neun Gems in den Tabellen (" + byId.Count + "/9" + string.Concat(Ids.Where(i => !byId.ContainsKey(i)).Select(i => ", fehlt " + i)) + ")");
-        Ok(((Array)SF("Techs")).Length == 2, "zwei Angriffe (Techs)");
+        Ok(((Array)SF("Techs")).Length == 10, "zehn Angriffe (Techs: Mjoelnir, Ironfist, 2.3 Stufe C: acht Waffen-Techniken)");
 
         // Ids nur einmal ueber alle Tabellen
         var all = new List<string>();
@@ -273,6 +273,29 @@ public static class Gems22Test
         };
         var noDiag = diag.Where(kv => !Has(M(kv.Key), kv.Value)).Select(kv => kv.Key).ToList();
         Ok(noDiag.Count == 0, "jede Ausloesung schreibt eine [Gem-Diag]-Zeile" + (noDiag.Count > 0 ? " (fehlt in " + string.Join(",", noDiag) + ")" : ""));
+        // 2.2.5: Astrid's Lead setzt den Stoss direkt (unabhaengig von PoVs Rueckstoss-Minderung), Doom/Damnation suchen vom Fuss
+        if (new Version(ver) >= new Version(2, 2, 5))
+        {
+            Ok(Math.Abs((float)Call("DashForce", 5f) - 25f) < 0.001f && (float)Call("DashForce", -1f) == 0f && Math.Abs(0.2f * (float)Call("DashForce", 12f) - 12f) < 0.001f,
+               "DashForce: 5 m -> Staerke 25 (Weg = 0,2 x Staerke), nie negativ, ohne Masse und Ausruestung");
+            var sp = M("SetPush");
+            Ok(sp != null && Has(sp, "ldstr m_pushForce") && Has(sp, "FieldInfo::SetValue") && Has(sp, "get_magnitude") && !Has(sp, "ApplyPushback"),
+               "SetPush: schreibt Character.m_pushForce direkt, nur wenn staerker als ein laufender Stoss, ohne ApplyPushback");
+            var al = M("AstridsLead");
+            Ok(Has(al, "DashForce") && Seq(al, "::SetPush(", "ApplyPushback", 24) && !Seq(al, "ApplyPushback", "::SetPush(", 60),
+               "AstridsLead: zuerst SetPush, Character.ApplyPushback nur als Rueckfall (dort mindert PoVs KnockbackTaken.Push die Kraft)");
+            Ok(Has(al, "ldstr direkt gesetzt, Staerke "), "AstridsLead: [Gem-Diag] nennt den direkten Stoss");
+            var db = M("DoomBurst"); var dn = M("DamnBurstNow");
+            Ok(db != null && db.Parameters.Count == 5 && db.Parameters[2].Name == "foot" && Seq(db, "ldarg.2", "GetCharactersInRange", 3) && !Seq(db, "ldarg.1", "GetCharactersInRange", 3),
+               "DoomBurst: Zielsuche vom Fuss des Verfluchten (foot), nicht von der Mitte (at)");
+            Ok(dn != null && dn.Parameters.Count == 6 && dn.Parameters[2].Name == "foot" && Seq(dn, "ldarg.2", "GetCharactersInRange", 3) && !Seq(dn, "ldarg.1", "GetCharactersInRange", 3),
+               "DamnBurstNow: Zielsuche vom Fuss des Toten (foot), nicht von der Mitte (at)");
+            Ok(Has(db, "ldarg.1") && Has(dn, "ldarg.1"), "DoomBurst/DamnBurstNow: Effekte bleiben an der Mitte (at)");
+            var dp = M("Gems22DeathPrefix"); var dtk = M("DoomTick");
+            Ok(Has(dp, "Character::GetCenterPoint") && Has(dp, "Component::get_transform") && Has(dp, "Transform::get_position"),
+               "Gems22DeathPrefix: merkt Mitte und Fuss des Sterbenden");
+            Ok(Has(dtk, "Component::get_transform") && Has(dtk, "Transform::get_position") && Has(dtk, "::DoomBurst("), "DoomTick (Fluchende): Suche ebenfalls vom Fuss");
+        }
         // 2.2.3: Afterburn am Einschlag (Mjoelnir, Einherjar Blades)
         if (new Version(ver) >= new Version(2, 2, 3))
         {

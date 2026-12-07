@@ -1,6 +1,16 @@
 // PoV Gem Extensions (Ordner, DLL und GUID heissen weiter PoVGemLevels): Gem-Level ueber Rang 5 (Kapazitaets-Gem bis 1.6.x),
 // eigene Auren, Supports, Effekte und Flueche fuer Path of Valheiman 7.0.1 (Valheim 1.0.32).
 //
+// 2.3.0 (06.12.2026, Auftrag Hauptchat ~17:45 nach den Entscheidungen des Nutzers): 37 Skill-Gems nach PoE-Vorbild in vier
+// Stufen, siehe PoVGemLevels.Gems23.cs und Docs\SkillGems-2.3-Bau.md. Linie 2.2.5 liegt eingefroren in Tools\PoVGemLevels\linie-2.2.5,
+// Bau nach dist-2.3.
+// 2.2.5 (06.12.2026, Entscheidung des Nutzers ~16:50 nach dem Autopilot-Lauf 16:07: "Ja, in Bau T"): zwei Korrekturen in Gems22.
+// - Astrid's Lead setzt den Stoss direkt in Character.m_pushForce. Ueber Character.ApplyPushback minderte PoVs KnockbackTaken.Push
+//   den Stoss um die Rueckstoss-Minderung des Charakters (2,1 statt 5 m beim Spieltest-Charakter).
+// - Doom und Damnation suchen ihre Ziele vom Fuss des Verfluchten, nicht von seiner Mitte: um grosse Gegner (Troll, Mitte 3,3 m hoch)
+//   reichte der Radius am Boden sonst nur 2,3 statt 4 m.
+// Alles andere wie 2.2.4. Linie 2.2.4 liegt eingefroren in Tools\PoVGemLevels\linie-2.2.4, Bau nach dist-2.2.5.
+//
 // 2.2.4 (06.12.2026, Entscheidung des Nutzers 13:00, Variante B): Mjoelnir brennt mit Afterburn aus Schlag + Blitz (der Keulenschlag
 // zaehlt fuer die Brandflaeche wie ein Flaechentreffer, PoV bekommt ihn unveraendert). Linie 2.2.3 liegt eingefroren in
 // Tools\PoVGemLevels\linie-2.2.3, Bau nach dist-2.2.4.
@@ -207,7 +217,7 @@ namespace Senfdeckel.PoVGemLevels
     {
         public const string PluginGuid = "senfdeckel.povgemlevels"; // bleibt, damit nie zwei Fassungen zugleich laden
         public const string PluginName = "PoV Gem Extensions";
-        public const string PluginVersion = "2.2.4";
+        public const string PluginVersion = "2.3.3";
         const string PovGuid = "treextr.pathofvalheiman";
         const string JotunnGuid = "com.jotunn.jotunn";
 
@@ -316,8 +326,10 @@ namespace Senfdeckel.PoVGemLevels
             // 1.4.0: sechzehn weitere Auren
             Aura("senf-carry-aura", "Broad Shoulders", "carry weight", "carry", 60f, false, "CarryWeightFlat", -1, "v2:steadfast",
                  "What the shield-wall carries, no one carries alone."),
-            Aura("senf-haste-aura", "Swift Steel", "attack speed", "speed", 0.08f, true, "AttackSpeedPct", -1, "v2:strikes",
-                 "The second strike lands before the first is felt.").G("speed"), // 2.0.8: Tooltip wie die Wirkung (Rang 5 = x1,4)
+            // 2.3.2 (Nutzer 06.12.2026: "soll attack und casting speed geben"): derselbe Wert zusaetzlich als Zaubertempo. PoV zaehlt
+            // fuer Staebe CastSpeedPct statt AttackSpeedPct (WeaponAffixes.SpeedBonus), je Waffe wirkt also genau einer der beiden.
+            Aura("senf-haste-aura", "Swift Steel", "attack and cast speed", "speed", 0.08f, true, "AttackSpeedPct", -1, "v2:strikes",
+                 "The second strike lands before the first is felt.").M("CastSpeedPct", "speed", -1).G("speed"), // 2.0.8: Tooltip wie die Wirkung (Rang 5 = x1,4)
             Aura("senf-slam-aura", "Groundbreaker", "increased area of effect of slams", "slam", 0.2f, true, "AreaPct", SubjSlam, "v2:area",
                  "The earth remembers every blow."),
             new AuraSpec("senf-attr-aura", "Threefold Gift",
@@ -392,6 +404,42 @@ namespace Senfdeckel.PoVGemLevels
                          "Burning, poison, frost and shock on the bearer and allies within {radius} m end {shorter} sooner.",
                          "defeated_eikthyr", "Eikthyr", "rune-aura", "v2:general-ailments", "Still water puts out every fire.")
                 .P("shorter", 0.20f, true).Z(ZoneKind.Calm),
+            // 2.3.0 Stufe A (PoVGemLevels.Gems23.cs): wirkt nur beim Traeger. Tags BuffAura 512 | Cold 4096.
+            new AuraSpec(MantleId, "Rime Mantle",
+                         "While you stand still, you take {less} less fire and physical damage from hits. While you move, you leave cold " +
+                         "ground behind for {trail} s that chills and slows enemies. Works for the bearer only.",
+                         "defeated_eikthyr", "Eikthyr", "rune-aura", "v2:cold", "Frost is a patient armourer.")
+                .P("less", 0.12f, true).P("trail", 2f, false).T(512 | 4096).Z(ZoneKind.Mantle),
+            // >>> 2.3 Stufe B: AuraSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // 2.3.0 Stufe B (PoVGemLevels.Gems23B.cs): Herolde, wirken nur beim Traeger. Tags Damage 1 | Area 4 | Element | Kill 4194304
+            // (ohne BuffAura wie Thunder Circle). "add" steht vorn: ZoneNow rechnet mit dem ersten Parameter. Der eigene "radius" ist
+            // der Radius der Aura (MakeAuraDef legt dann keinen zweiten an).
+            new AuraSpec(SkaldThunderId, "Thunder Skald",
+                         "Your hits that deal lightning damage deal {add} of their damage as extra lightning damage. When you kill a shocked " +
+                         "enemy, lightning strikes up to {targets} enemies within {radius} m of you over 3 s, each for {share} of your weapon's " +
+                         "base damage as lightning damage. Works for the bearer only.",
+                         "defeated_eikthyr", "Eikthyr", "rune-aura", "v2:shock", "He sings, and the sky keeps time.")
+                .P("add", 0.06f, true).P("targets", 4f, false).P("share", 0.4f, true).P("radius", 10f, false)
+                .T(1 | 4 | 1024 | 4194304).Z(ZoneKind.SkaldThunder),
+            new AuraSpec(SkaldIceId, "Rime Skald",
+                         "Your hits that deal frost damage deal {add} of their damage as extra frost damage. When you kill a chilled or frozen " +
+                         "enemy, it shatters: {share} of its maximum health as frost damage to enemies within {radius} m, at most a quarter of " +
+                         "their own maximum health. Bosses take half. Works for the bearer only.",
+                         "defeated_eikthyr", "Eikthyr", "rune-aura", "v2:cold", "Every verse ends in breaking ice.")
+                .P("add", 0.06f, true).P("share", 0.08f, true).P("radius", 4f, false)
+                .T(1 | 4 | 4096 | 4194304).Z(ZoneKind.SkaldIce),
+            new AuraSpec(SkaldAshId, "Ember Skald",
+                         "Your hits that deal fire damage deal {add} of their damage as extra fire damage. When you kill an enemy with more " +
+                         "damage than it had health left, enemies within {radius} m of it burn for 4 s, each second for {share} of that " +
+                         "overkill (counted up to the enemy's maximum health; fire, poison and spirit damage of the killing hit do not count). Works for the bearer only.",
+                         "defeated_eikthyr", "Eikthyr", "rune-aura", "v2:torch", "What the blow leaves over, the fire takes.")
+                .P("add", 0.06f, true).P("share", 0.25f, true).P("radius", 5f, false)
+                .T(1 | 4 | 2048 | 4194304).Z(ZoneKind.SkaldAsh),
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: AuraSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: AuraSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe D
         };
         static readonly Dictionary<string, AuraSpec> auraById = new Dictionary<string, AuraSpec>();
         // 2.0.0: neuer Anzeigename der Aura senf-block-aura (bis 1.6.x "Shieldwall", Name vom Nutzer gewaehlt)
@@ -457,6 +505,16 @@ namespace Senfdeckel.PoVGemLevels
             new ReserveRow("senf-hearth-aura", "Hearthfire Cloak", 25f, false),
             new ReserveRow("senf-mead-aura", "Mead Hall Spirit", 25f, false),
             new ReserveRow("senf-calm-aura", "Calm Waters", 25f, false),
+            new ReserveRow(MantleId, "Rime Mantle", 25f, false), // 2.3.0
+            // >>> 2.3 Stufe B: ReserveRow (nur zwischen diesen zwei Zeilen einfuegen)
+            new ReserveRow(SkaldThunderId, "Thunder Skald", 25f, false), // 2.3.0 Stufe B
+            new ReserveRow(SkaldIceId, "Rime Skald", 25f, false),
+            new ReserveRow(SkaldAshId, "Ember Skald", 25f, false),
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: ReserveRow (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: ReserveRow (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe D
         };
         static readonly Dictionary<string, ConfigEntry<float>> reserveById = new Dictionary<string, ConfigEntry<float>>();
         static readonly Dictionary<string, ConfigEntry<float>> upkeepById = new Dictionary<string, ConfigEntry<float>>(); // 1.4.2
@@ -466,7 +524,16 @@ namespace Senfdeckel.PoVGemLevels
         // 1.6.0 Stufe 2: QuietMind und Tempered (Aura-Supports, an jeder Aura; Wirkung in PoVGemLevels.Effects.cs)
         enum SupportKind { Effect, Reach, Linger, Hymn, HairTrigger, TwinEcho, NarrowFocus, KeenFacet, FrostInfusion, StormInfusion, Afterburn,
                            ThousandEdges, PhantomHost, // 1.6.0 Stufe 5: nur an Wraith Stars bzw. Phantom Bows
-                           QuietMind, Tempered }
+                           QuietMind, Tempered,
+                           SplinteringBlow, TwinRavens, ThreadCutter, // 2.3.0 Stufe A: eigene Treffer-Hooks (Gems23.cs)
+                           // >>> 2.3 Stufe B: SupportKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                           // <<< 2.3 Stufe B
+                           // >>> 2.3 Stufe C: SupportKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                           StarkadsFury, // Gems23C.cs: eigene Passregel (Starkad23CSupportsPostfix), eigene Treffer-Hooks
+                           // <<< 2.3 Stufe C
+                           // >>> 2.3 Stufe D: SupportKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                           // <<< 2.3 Stufe D
+        }
         sealed class SupportSpec
         {
             public readonly string Id, Name, Glyph, Text, Flavor, Benefit, Drawback;
@@ -498,7 +565,8 @@ namespace Senfdeckel.PoVGemLevels
                             "Buffs from a supported buff aura last {linger} s after leaving its area, but the aura has {less} less effect.",
                             "The song fades slower than the singer walks."),
             new SupportSpec("senf-battle-hymn", "Battle Hymn", SupportKind.Hymn, "move", 0.08f, true, "upkeep", 5f, "v2:movement",
-                            "A supported buff aura also grants +{move} movement speed, but reserves {upkeep} more eitr.", "March to the beat of the horn."),
+                            "A supported buff aura also grants +{move} movement speed, but reserves {upkeep} more eitr. Supports only one aura.", // 2.3.2
+                            "March to the beat of the horn."),
             // 1.6.0: Effekt-Supports. Accepts wie PoV: Thrifty Facet (alle Effekte mit Kosten), Damage, Area
             new SupportSpec("senf-hair-trigger", "Hair Trigger", SupportKind.HairTrigger, "faster", 0.25f, true, "cost", 0.5f, "v2:strikes",
                             "Triggers connected to a supported effect rest {faster} shorter between activations; the effect costs {cost} more eitr.", // 2.0.0: PoV 7 kostet nur Eitr
@@ -535,6 +603,32 @@ namespace Senfdeckel.PoVGemLevels
                             "Once this support has reached its maximum level, a supported aura can grow {temper-levels} levels beyond the usual " +
                             "maximum. Does not stack. Without it the aura works at the usual maximum again; its level and experience are kept.",
                             "Heat, hammer, patience.") { Extra = "temper-levels", ExtraValue = 5f, ExtraPct = false },
+            // 2.3.0 Stufe A (PoVGemLevels.Gems23.cs): Wirkung ueber eigene Treffer-Hooks, nichts in PoVs SupportMods
+            new SupportSpec(SplinterId, "Splintering Blow", SupportKind.SplinteringBlow, "share", 0.6f, true, "less", 0.1f, "v2:strikes",
+                            "Supported melee hits also strike other enemies within {radius} m of the target for {share} of the hit. The main " +
+                            "hit deals {less} less damage.", "One blow, many wounds.")
+                            { Accepts = TagMelee, Extra = "radius", ExtraValue = 2.5f, ExtraPct = false },
+            new SupportSpec(RavensId, "Twin Ravens", SupportKind.TwinRavens, null, 0f, false, "less", 0.25f, "v2:additional-projectiles",
+                            "When a supported projectile hits an enemy for the first time, it splits into 2 ethereal projectiles that fly on " +
+                            "at 25 degrees to either side and deal {less} less damage. The split costs nothing.", "Huginn left, Muninn right.")
+                            { Accepts = TagProjectile },
+            new SupportSpec(CutterId, "Thread-Cutter", SupportKind.ThreadCutter, "more", 0.2f, true, null, 0f, "v2:crit",
+                            "Supported hits kill enemies that fall to {cull} of their maximum health or below (7% for enemies with modifiers, " +
+                            "never bosses). Against enemies below 35% health they deal {more} more damage.", "The Norns cut where they please.")
+                            { Accepts = TagHit, Extra = "cull", ExtraValue = 0.1f, ExtraPct = true },
+            // >>> 2.3 Stufe B: SupportSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: SupportSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // Wirkung in PoVGemLevels.Gems23C.cs (Wiederholungen als Kopien, Tempo ueber AltAttacks.AnimSpeedOf); interval und speed
+            // kommen ueber StarkadNums dazu (SupportSpec kennt nur einen Extra-Wert)
+            new SupportSpec(StarkadId, "Starkad's Fury", SupportKind.StarkadsFury, "share", 0.4f, true, null, 0f, "v2:attack-combo",
+                            "Supported melee techniques, and the weapon's own attacks they cover, strike again by themselves {repeats} times " +
+                            "after each hit, {interval} s apart, each for {share} of the hit. They also attack {speed} faster.",
+                            "Eight arms had Starkad, and none of them rested.")
+                            { Accepts = TagMelee, Extra = "repeats", ExtraValue = 2f, ExtraPct = false },
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: SupportSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe D
         };
         static readonly Dictionary<string, SupportSpec> supportById = new Dictionary<string, SupportSpec>();
         static readonly Dictionary<object, SupportSpec> supportByDef = new Dictionary<object, SupportSpec>();
@@ -604,6 +698,16 @@ namespace Senfdeckel.PoVGemLevels
             new LookSpec("senf-hearth-aura", 2, 1f, 0.56f, 0.2f, Extra.Embers, 1f),     // Hearthfire Cloak: Herdorange + Glut
             new LookSpec("senf-mead-aura", 2, 1f, 0.8f, 0.34f, Extra.None, 1f),         // Mead Hall Spirit: Honiggold
             new LookSpec("senf-calm-aura", 7, 0.34f, 0.7f, 0.95f, Extra.Bubbles, 1f),   // Calm Waters: Wasserblau, Wellen + Blasen
+            new LookSpec(MantleId, 3, 0.62f, 0.84f, 1f, Extra.Snow, 0.6f),              // 2.3.0 Rime Mantle: Reif-Blau, Schnee
+            // >>> 2.3 Stufe B: LookSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            new LookSpec(SkaldThunderId, 5, 1f, 0.92f, 0.55f, Extra.Static, 0.6f),      // 2.3.0 Stufe B Thunder Skald: Blitzgelb, Krone + Funken
+            new LookSpec(SkaldIceId, 7, 0.66f, 0.9f, 1f, Extra.Snow, 0.6f),             // Rime Skald: Eisblau, Wellen + Schnee
+            new LookSpec(SkaldAshId, 6, 0.95f, 0.25f, 0.08f, Extra.Embers, 0.6f),       // Ember Skald: Glutrot + Glut
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: LookSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: LookSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe D
         };
         static readonly Dictionary<string, int> lookById = new Dictionary<string, int>();
         static readonly int LookMaskKey = StableHash("senfdeckel.auralook.mask");
@@ -876,6 +980,7 @@ namespace Senfdeckel.PoVGemLevels
             PackTick(); // 1.6.0
             MsTick(); // 2.1.0: Wirkungen der MS-Stab-Gems
             Gems22Tick(); // 2.2.0: Folgetreffer, Black Hole, Freya's Touch, Doom
+            Gems23Tick(); // 2.3.0: Brands, Rufe, Draugr's Kiss, Sword-Age, Rime Mantle, Seidr Chant
             if (!cfgDirty) return;
             float now = Time.realtimeSinceStartup;
             if (cfgReloadAt <= 0f) { cfgReloadAt = now + 1f; return; } // kurz warten, bis die Datei fertig geschrieben ist
@@ -1025,6 +1130,7 @@ namespace Senfdeckel.PoVGemLevels
             BindGhostConfig(cfg); // 1.6.0 Stufe 5: Werte der Geisterwaffen (synchron)
             BindSpellConfig(cfg); // 2.0.6: Spell-Gems, uebriger Waffenschaden zaehlt als Gem-Art
             BindUncutConfig(cfg); // 2.0.7: ein Uncut Gem fuer alles
+            BindGems23Config(cfg); // 2.3.0: Stufen-Schalter und Uncut-Faktor
             BindCutWindowConfig(cfg); // 2.0.7: Schleiffenster mit Suche, Kategorien, Seiten
             BindVolleyConfig(cfg); // 2.0.12: Projektil-Kosten einmal je Angriff
             ApplyConfig();
@@ -1632,6 +1738,22 @@ namespace Senfdeckel.PoVGemLevels
             { "senf-tech-ironfist", 14 },          // [Final Palm: Faust-Alternativangriff]
             { "senf-tech-mjolnir", 30 }, { "senf-freyas-touch", 20 }, { "senf-astrids-lead", 30 }, { "senf-ragnars-destiny", 30 },
             { "senf-odins-wrath", 60 }, { "senf-black-hole", 80 }, { "senf-curse-doom", 45 }, { "senf-curse-damnation", 60 },
+            // 2.3.0 Stufe A (Docs\SkillGems-2.3-Entwurf.md, Spalte Stufe)
+            { ThrudId, 45 }, { NiflId, 80 }, { MarkLoki, 30 }, { MarkUllr, 20 }, { MarkSkadi, 80 }, { MarkThor, 30 }, { ValkId, 20 }, { ForeId, 45 },
+            { JotunnId, 60 }, { KissId, 45 }, { SwordAgeId, 60 }, { MantleId, 80 }, { SplinterId, 14 }, { RavensId, 30 }, { CutterId, 30 },
+            { DeathSongId, 45 }, { ChantId, 30 },
+            // >>> 2.3 Stufe B: CutLevels (nur zwischen diesen zwei Zeilen einfuegen)
+            // 2.3.0 Stufe B (Docs\SkillGems-2.3-Entwurf.md, Spalte Stufe)
+            { SkaldThunderId, 30 }, { SkaldIceId, 80 }, { SkaldAshId, 45 }, { GolemBergId, 80 }, { GolemMuspelId, 90 }, { GolemHrimId, 80 },
+            { GolemEldingId, 100 }, { WightsId, 60 },
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: CutLevels (nur zwischen diesen zwei Zeilen einfuegen)
+            { ThunderId, 30 }, { HraesId, 45 }, { GungnirId, 30 }, { FylgjaId, 20 }, { RimeEdgeId, 45 }, { SurtrId, 60 }, { HrimId, 80 }, { JokullId, 90 },
+            { StarkadId, 45 },
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: CutLevels (nur zwischen diesen zwei Zeilen einfuegen)
+            { GleipnirId, 20 }, { PoleId, 60 }, { RunestoneId, 90 },
+            // <<< 2.3 Stufe D
         };
         const int CutLevelDefault = 14;
 
@@ -1644,6 +1766,8 @@ namespace Senfdeckel.PoVGemLevels
             int level;
             if (!CutLevels.TryGetValue(defId(def), out level)) level = CutLevelDefault;
             if (fDefLevel != null) fDefLevel.SetValue(def, cfgCutLevels == null || cfgCutLevels.Value ? level : 0);
+            // 2.3.0: Gems einer abgeschalteten Stufe lassen sich nicht schneiden (NotInDrops heisst bei PoV "nicht schneidbar")
+            if (Tier23(defId(def)) > 0 && fDefNotInDrops != null) fDefNotInDrops.SetValue(def, !Tier23On(defId(def)));
         }
 
         // 1.4.2: Freischaltung nach einer Aenderung (z. B. Sync vom Server) neu setzen; PoV liest GemDef.Level live.
@@ -1690,6 +1814,7 @@ namespace Senfdeckel.PoVGemLevels
             if (s.Benefit != null) mDefNum.Invoke(d, new object[] { s.Benefit, s.BenefitValue, s.BenefitPct });
             if (s.Drawback != null) mDefDrawback.Invoke(d, new object[] { s.Drawback, s.DrawbackValue, s.Drawback != "upkeep" }); // upkeep: feste Eitr (1.4.1)
             if (s.Extra != null) mDefNum.Invoke(d, new object[] { s.Extra, s.ExtraValue, s.ExtraPct }); // 1.6.0
+            if (s.Kind == SupportKind.StarkadsFury) StarkadNums(d); // 2.3 Stufe C (additiv): interval und speed fuer den Text (Gems23C.cs)
             mDefNum.Invoke(d, new object[] { "capacity", 1f, false });
             if (fDefFlavor != null) fDefFlavor.SetValue(d, s.Flavor);
             Unlock(d); // 2.0.0: Schneide-Level
@@ -1725,7 +1850,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             object d = mCatA.Invoke(null, new object[] { a.Id, a.Name, Enum.ToObject(tTag, a.Tags), a.Glyph, a.Text }); // Standard BuffAura | Area wie Rune Veil
             for (int i = 0; i < a.Params.Count; i++) mDefNum.Invoke(d, new object[] { a.Params[i], a.Values[i], a.Pcts[i] });
-            mDefNum.Invoke(d, new object[] { "radius", 8f, false });
+            if (!a.Params.Contains("radius")) mDefNum.Invoke(d, new object[] { "radius", 8f, false }); // 2.3.0 Stufe B: Herolde bringen ihren Radius mit
             mDefNum.Invoke(d, new object[] { "reserve-share", 0f, true }); // feste Reserve kommt aus ReservePostfix (1.4.1)
             mDefNum.Invoke(d, new object[] { "capacity", 3f, false }); // PoV setzt die Kapazitaet nur im eigenen Katalog-Aufbau
             MarkGrows(d, a.Grows); // 2.0.8
@@ -1846,6 +1971,11 @@ namespace Senfdeckel.PoVGemLevels
                 // Feuer-Aura (ohne BuffAura-Tag): Kindled Will (mehr Wirkung = mehr Schaden) und Far Reach (Radius) passen, die
                 // beiden Buff-Supports nicht. PoVs eigene Supports entscheidet PoV ueber die Tags.
                 if (ours && fireDef != null && ReferenceEquals(__1, fireDef)) { __result = s.Kind == SupportKind.Effect || s.Kind == SupportKind.Reach; return; }
+                // 2.3.0: Splintering Blow, Twin Ravens, Thread-Cutter nach den Tags des Ziels (Requires/Refuses prueft PoV nur bei Supports mit Zeilen)
+                if (ours && s.Kind >= SupportKind.SplinteringBlow)
+                { __result = fDefTags != null && fDefRole != null && Convert.ToInt32(fDefRole.GetValue(__1)) != RoleAura &&
+                             Fits23(s.Kind - SupportKind.SplinteringBlow, Convert.ToInt64(fDefTags.GetValue(__1))) &&
+                             !(s.Kind == SupportKind.TwinRavens && NoFork23(__1)); return; }
                 // 1.6.0 Stufe 5: Thousand Edges nur an Wraith Stars und Einherjar Blades, Phantom Host nur an Phantom Bows
                 if (ours && (s.Kind == SupportKind.ThousandEdges || s.Kind == SupportKind.PhantomHost))
                 { string tid = defId(__1); __result = s.Kind == SupportKind.ThousandEdges ? tid == StarsId || tid == BladesId : tid == BowsId; return; }
@@ -1856,7 +1986,7 @@ namespace Senfdeckel.PoVGemLevels
                 AuraSpec za;
                 // 1.6.0: Zonen-Auren (ohne PoV-Buff): Kindled Will und Far Reach passen, Lingering Echo und Battle Hymn nicht
                 if (ours && target != null && auraById.TryGetValue(target, out za) && za.Zone != ZoneKind.None)
-                { __result = s.Kind == SupportKind.Effect || s.Kind == SupportKind.Reach; return; }
+                { __result = s.Kind == SupportKind.Effect || (s.Kind == SupportKind.Reach && za.Zone != ZoneKind.Mantle); return; } // 2.3.0: Rime Mantle hat keinen Radius
                 if (!__result) return;
                 if (!ours || (s.Kind != SupportKind.Linger && s.Kind != SupportKind.Hymn)) return;
                 __result = target != null && (auraById.ContainsKey(target) || povBuffAuras.Contains(target));
@@ -1906,6 +2036,43 @@ namespace Senfdeckel.PoVGemLevels
             return Convert.ToSingle(mCatValue.Invoke(null, new object[] { def, param, rank }));
         }
 
+        // 2.3.2 (Entscheidung des Nutzers 06.12.2026): Battle Hymn unterstuetzt nur eine Aura. Die Ziele je Support waehlt Gem Rows;
+        // haengt ein Battle Hymn trotzdem an mehreren arbeitenden Auren, gibt nur die mit dem kleinsten Zellnamen das Bewegungstempo.
+        // cells: Zellen aller arbeitenden Knoten, die diesen Support tragen; mine: die Zelle der Aura, die gerade pulst.
+        internal static bool HymnFirst(List<string> cells, string mine)
+        {
+            if (mine == null || cells == null || !cells.Contains(mine)) return true; // unbekannt: wie bis 2.3.1
+            foreach (string c in cells) if (string.CompareOrdinal(c, mine) < 0) return false;
+            return true;
+        }
+
+        static bool HymnHere(object hymnNode, object auraNode)
+        {
+            try
+            {
+                object scheme = mSchemeGet != null ? mSchemeGet.Invoke(null, null) : null;
+                var nodes = scheme != null && fSchemeNodes != null ? fSchemeNodes.GetValue(scheme) as IDictionary : null;
+                if (nodes == null) return true;
+                var cells = new List<string>();
+                string mine = null;
+                foreach (DictionaryEntry kv in nodes)
+                {
+                    object n = kv.Value;
+                    if (n == null || Convert.ToInt32(fNodeState.GetValue(n)) != StateWorking) continue;
+                    var sups = fNodeSupports.GetValue(n) as IList;
+                    if (sups == null) continue;
+                    bool has = false;
+                    foreach (object x in sups) if (ReferenceEquals(x, hymnNode)) { has = true; break; }
+                    if (!has) continue;
+                    string key = Convert.ToString(kv.Key);
+                    cells.Add(key);
+                    if (ReferenceEquals(n, auraNode)) mine = key;
+                }
+                return HymnFirst(cells, mine);
+            }
+            catch (Exception) { return true; }
+        }
+
         // Lingering Echo (laengere Haltezeit) und Battle Hymn (zusaetzlicher Mod) auf jeden Buff einer unterstuetzten Aura.
         // Ruft Buff mit den geaenderten Werten selbst auf (Sperre gegen Wiedereintritt) und laesst das Original dann aus.
         static bool BuffPrefix(Player __0, object __1, float __2, float __3, object __4)
@@ -1924,7 +2091,7 @@ namespace Senfdeckel.PoVGemLevels
                     SupportSpec s;
                     if (d == null || !supportByDef.TryGetValue(d, out s)) continue;
                     if (s.Kind == SupportKind.Linger) linger = Mathf.Max(linger, SupportValue(d, s.Benefit, EffRank(gi)));
-                    else if (s.Kind == SupportKind.Hymn) move += SupportValue(d, s.Benefit, EffRank(gi));
+                    else if (s.Kind == SupportKind.Hymn && HymnHere(sn, __1)) move += SupportValue(d, s.Benefit, EffRank(gi));
                 }
                 if (!(linger > 0f) && !(move > 0f)) return true;
 

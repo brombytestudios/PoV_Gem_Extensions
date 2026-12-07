@@ -35,6 +35,11 @@ namespace Senfdeckel.PoVGemLevels
                 Id = id; Name = name; Event = ev; Provides = provides; Tags = tags; Gain = gain; Cooldown = cooldown;
                 Glyph = glyph; Text = text; Flavor = flavor;
             }
+            // 2.3.0 Stufe D (Runestone): weitere Werte eines Triggers fuer Text und Wirkung, wie CurseSpec.X
+            public readonly List<string> Extras = new List<string>();
+            public readonly List<float> ExtraValues = new List<float>();
+            public readonly List<bool> ExtraPcts = new List<bool>();
+            public TriggerSpec X(string param, float value, bool pct) { Extras.Add(param); ExtraValues.Add(value); ExtraPcts.Add(pct); return this; }
         }
 
         // Interne Ereignis-Codes (RPC zwischen Besitzer des Gegners und Angreifer); bei PoV laufen sie als Custom-Ereignis mit
@@ -98,6 +103,32 @@ namespace Senfdeckel.PoVGemLevels
                             EnergyLink + ". At {energy} energy it triggers the next spell next to it at that enemy, in turn, at most every " +
                             "{cooldown} s.",
                             "Greater foes, greater sagas."),
+            // 2.3.0 Stufe A (PoVGemLevels.Gems23.cs). Tags: Minion 128, Spell 16777216, Channeling 33554432. Ctx: Position 2, Weapon 4, Death 32.
+            new TriggerSpec(DeathSongId, "Death-Song", EvMinionDeath, 34, 128, 50f, 0.5f, "v2:minions",
+                            "Each of your minions that dies adds {gain} " + EnergyLink + ": bats, thralls, Living Steel, Fenrir's Pup and the " +
+                            "like. Minions you send away do not count. At {energy} energy it triggers the next spell next to it at the " +
+                            "corpse, in turn, at most every {cooldown} s.",
+                            "Every ending has a tune."),
+            new TriggerSpec(ChantId, "Seiðr Chant", EvChannel, 6, 16777216L | 33554432L, 20f, 1f, "v2:spell",
+                            "While you hold a channelled attack or spell (Cyclone, Torch Breath, Rapid Thrusts, Flurry of Steel, Resonating " +
+                            "Shield, Bonestorm, Rime Volley, Bond Beam), adds {gain} " + EnergyLink + " every 0.5 s. At {energy} energy it " +
+                            "triggers the next spell next to it at the point you aim at, in turn, at most every {cooldown} s.",
+                            "The staff hums, and the world leans closer."),
+            // >>> 2.3 Stufe B: TriggerSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: TriggerSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: TriggerSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // Runestone (PoVGemLevels.Gems23D.cs). Tag Construct 2147483648. Ctx: Target 1, Position 2, Weapon 4 (das Ereignis traegt
+            // die Waffe wie bei Battle Rhythm, sonst passten Zauber mit Waffen-Grundschaden nicht daneben). Energie 100 je Puls:
+            // jeder Puls loest einen Zauber aus, reihum. "less" steht in GemDef.Drawbacks (wird mit dem Rang kleiner).
+            new TriggerSpec(RunestoneId, StoneName, EvRunestone, 7, TagConstruct, 100f, 0.2f, "v2:spell",
+                            "Your first hit on an enemy raises a runestone beside it for {duration} s, one at a time. Every {every} s the " +
+                            "stone triggers the next spell next to this gem, in turn, from where it stands, aimed at the nearest enemy within " +
+                            "{radius} m of the stone. Those spells deal {less} less damage.",
+                            "Carved once, read by every storm since.")
+                .X("duration", 12f, false).X("every", 1.2f, false).X("radius", 15f, false).X("less", 0.3f, true),
+            // <<< 2.3 Stufe D
         };
 
         static readonly Dictionary<object, TriggerSpec> triggerByDef = new Dictionary<object, TriggerSpec>();
@@ -142,6 +173,7 @@ namespace Senfdeckel.PoVGemLevels
                         mDefNum.Invoke(d, new object[] { "energy", 100f, false });
                         mDefNum.Invoke(d, new object[] { "cooldown", t.Cooldown, false });
                         mDefNum.Invoke(d, new object[] { "capacity", 2f, false }); // wie PoVs Trigger
+                        for (int i = 0; i < t.Extras.Count; i++) mDefNum.Invoke(d, new object[] { t.Extras[i], t.ExtraValues[i], t.ExtraPcts[i] }); // 2.3.0 Stufe D
                         if (fDefFlavor != null) fDefFlavor.SetValue(d, t.Flavor);
                         if (fDefNotInDrops != null) fDefNotInDrops.SetValue(d, false);
                         Unlock(d);

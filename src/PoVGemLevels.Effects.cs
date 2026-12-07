@@ -19,7 +19,17 @@ namespace Senfdeckel.PoVGemLevels
     {
         // ---------------------------------------------------------------- Daten
 
-        enum EffectKind { Skyfall, BogBreath, Pup, RavensCry, RuneWard, BloodDraught, EitrSiphon, SwiftFury, Rift, Hail, Blades, Stars, Bows, OdinsWrath, BlackHole, FreyasTouch, AstridsLead } // Rift, Hail: Stufe 4; Blades, Stars, Bows: Stufe 5
+        enum EffectKind { Skyfall, BogBreath, Pup, RavensCry, RuneWard, BloodDraught, EitrSiphon, SwiftFury, Rift, Hail, Blades, Stars, Bows, OdinsWrath, BlackHole, FreyasTouch, AstridsLead,
+                          ThrudBrand, NiflBrand, ValkyrieCry, ForefathersCry, JotunnBellow, DraugrKiss, SwordAge, // 2.3.0 Stufe A (Gems23.cs); // Rift, Hail: Stufe 4; Blades, Stars, Bows: Stufe 5
+                          // >>> 2.3 Stufe B: EffectKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                          GolemBerg, GolemMuspel, GolemHrim, GolemElding, EmberWights, // 2.3.0 Stufe B (Gems23B.cs)
+                          // <<< 2.3 Stufe B
+                          // >>> 2.3 Stufe C: EffectKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                          // <<< 2.3 Stufe C
+                          // >>> 2.3 Stufe D: EffectKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                          Gleipnir, NithingPole, // Gems23D.cs
+                          // <<< 2.3 Stufe D
+        }
 
         sealed class EffectSpec
         {
@@ -47,6 +57,11 @@ namespace Senfdeckel.PoVGemLevels
             {
                 Id = id; Name = name; Glyph = glyph; Text = text; Param = param; Value = value; Flavor = flavor;
             }
+            // 2.3.0: weitere Werte fuer den Text der Marken (wachsen mit dem Rang, ausser der Name steht in rankFree)
+            public readonly List<string> Extras = new List<string>();
+            public readonly List<float> ExtraValues = new List<float>();
+            public readonly List<bool> ExtraPcts = new List<bool>();
+            public CurseSpec X(string param, float value, bool pct) { Extras.Add(param); ExtraValues.Add(value); ExtraPcts.Add(pct); return this; }
         }
 
         // Tags (PoV): Damage 1, Area 4, Duration 32, Ailment 64, Minion 128, Knockback 256, Lightning 1024, Poison 16384,
@@ -84,7 +99,7 @@ namespace Senfdeckel.PoVGemLevels
                            "Carved in haste, held in faith.")
                 .N("ward", 0.15f, true).N("duration", 6f, false).N("cooldown", 10f, false),
             new EffectSpec("senf-blood-draught", "Blood Draught", EffectKind.BloodDraught, 65536, 1 | 4, 0, "v2:life-leech",
-                           "Heals you for {heal} of the triggering hit's damage.", "Every wound pours a cup.")
+                           "Heals you for {heal} of the triggering hit's damage. Healing is raised by the healing effect of whoever receives it.", "Every wound pours a cup.")
                 .N("heal", 0.2f, true),
             new EffectSpec("senf-eitr-siphon", "Eitr Siphon", EffectKind.EitrSiphon, 65536, 0, 0, "v2:mana",
                            "Restores {eitr} eitr.", "The rune drinks, and so do you.")
@@ -139,17 +154,118 @@ namespace Senfdeckel.PoVGemLevels
                 .N("share", 0.08f, true).N("radius", 5f, false).N("duration", 3f, false).N("push", 8f, false),
             new EffectSpec(FreyaId, "Freya's Touch", EffectKind.FreyasTouch, 4 | 32 | 65536, 0, 0, "v2:healing",
                            "Heals you and allies within {radius} m for {heal} of their maximum health over {duration} s, and washes " +
-                           "burning, poison and frost off you. A new touch starts the healing anew.",
+                           "burning, poison and frost off you. A new touch starts the healing anew. Healing is raised by the healing effect of whoever receives it.",
                            "Her hand is warm even in Niflheim.")
                 .N("heal", 0.12f, true).N("radius", 8f, false).N("duration", 4f, false),
             // 2.2.1: Tag Area (4) dazu. Der Verbuendeten-Radius laeuft ueber GemCast.Radius; PoV 7.2 skaliert dort nur noch Gems mit
             // Tag Area (SkillReach.Area), vorher jeden Gem.
             new EffectSpec(AstridId, "Astrid's Lead", EffectKind.AstridsLead, 4 | 32 | TagMovement, 0, 0, "v2:movement",
-                           "You surge {dash} m forward. Then you and allies within {radius} m move {speed} faster for {duration} s. Rests " +
+                           "You surge {dash} m forward. Then you and allies within {radius} m have {speed} increased movement speed for {duration} s. Rests " +
                            "{cooldown} s in between.",
                            "Follow the shieldmaiden.")
                 .N("speed", 0.2f, true).N("dash", 5f, false).N("radius", 10f, false).N("duration", 5f, false).N("cooldown", 8f, false)
                 .G("speed"),
+            // 2.3.0 Stufe A (PoVGemLevels.Gems23.cs, Docs\SkillGems-2.3-Entwurf.md). Tags: Hit 2, Cold 4096, Physical 8192.
+            new EffectSpec(ThrudId, "Thrudheim Brand", EffectKind.ThrudBrand, 1 | 2 | 4 | 32 | 64 | 1024, 0, 3, "v2:shock",
+                           "Brands the target, or the nearest enemy within {attach} m of the target point, for {duration} s. Every {every} s " +
+                           "lightning leaps from the bearer to up to {targets} enemies within {radius} m, the bearer included, each for {share} " +
+                           "of the weapon's base damage as lightning damage. Without a bearer the brand lies on the ground and takes the first " +
+                           "enemy that comes within {attach} m. At most {limit} of these brands at once.",
+                           "Thor's own hall, burnt into the skin.")
+                .N("share", 0.35f, true).N("every", 1f, false).N("targets", 3f, false).N("radius", 6f, false).N("duration", 6f, false)
+                .N("attach", 6f, false).N("limit", 2f, false),
+            new EffectSpec(NiflId, "Niflheim Brand", EffectKind.NiflBrand, 1 | 32 | 64 | 4096 | 262144, 0, 3, "v2:cold",
+                           "Brands the target, or the nearest enemy within {attach} m of the target point, for {duration} s. Every second it " +
+                           "gains a stack, up to {stacks}. Each stack deals {share} of the weapon's base damage per second as frost damage over " +
+                           "time, which builds up cold. If the bearer dies, the brand leaps with its stacks to the nearest enemy within 8 m. " +
+                           "At most {limit} of these brands at once.",
+                           "The mist-world keeps what it has marked.")
+                .N("share", 0.04f, true).N("stacks", 8f, false).N("duration", 8f, false).N("attach", 6f, false).N("limit", 2f, false),
+            new EffectSpec(ValkId, "Valkyrie's Cry", EffectKind.ValkyrieCry, 4 | 32 | 65536, 0, 0, "v2:healing",
+                           "You and allies within {radius} m heal {heal} of maximum health over 4 s, {per} more for each enemy within the " +
+                           "radius (up to 5 enemies), and have {endurance} increased endurance for {duration} s. Healing is raised by the healing effect of whoever receives it. Rests {cooldown} s in between.",
+                           "She chooses who rises again.")
+                .N("heal", 0.08f, true).N("per", 0.015f, true).N("endurance", 0.3f, true).N("duration", 6f, false).N("radius", 10f, false)
+                .N("cooldown", 12f, false),
+            new EffectSpec(ForeId, "Forefathers' Cry", EffectKind.ForefathersCry, 4 | 32, 0, 0, "v2:general-combat",
+                           "For {duration} s your melee hits also strike {extra} more enemies near the target for {share} of the hit, and you " +
+                           "have {armour} increased armour. Each enemy within {radius} m when you cry adds 1 s, up to 10 s. Rests {cooldown} s in " +
+                           "between.",
+                           "They stand behind you. All of them.")
+                .N("extra", 2f, false).N("share", 0.5f, true).N("armour", 0.2f, true).N("duration", 6f, false).N("radius", 10f, false)
+                .N("cooldown", 12f, false),
+            new EffectSpec(JotunnId, "Jötunn's Bellow", EffectKind.JotunnBellow, 4 | 256, 0, 0, "v2:slam",
+                           "Enemies within {radius} m stagger, bosses excepted. Your next {slams} slams within 30 s (club techniques, Ground " +
+                           "Strike, Quake) cause an aftershock for {share} of the slam. Rests {cooldown} s in between.",
+                           "The mountain answers.")
+                .N("slams", 3f, false).N("share", 0.6f, true).N("radius", 8f, false).N("cooldown", 12f, false),
+            new EffectSpec(KissId, "Draugr's Kiss", EffectKind.DraugrKiss, 1 | 32 | 16384 | 262144 | 524288, 0, 3, "v2:poison",
+                           "A slow bolt flies up to {range} m towards the target. The first enemy it touches takes {share} of the weapon's base " +
+                           "damage per second as poison and spirit damage over {duration} s, and you heal for {leech} of that damage, before the enemy's resistances.",
+                           "Cold lips, colder grave.")
+                .N("share", 0.2f, true).N("duration", 4f, false).N("leech", 0.3f, true).N("speed", 14f, false).N("range", 25f, false),
+            new EffectSpec(SwordAgeId, "Sword-Age", EffectKind.SwordAge, 1 | 2 | 4 | 8192, 0, 0, "v2:strikes",
+                           "Swords fall in {waves} waves along a {length} m line in front of you, 0.25 s apart. Each wave hits enemies within " +
+                           "{radius} m for {share} of the weapon's base damage as slash and pierce damage; each further wave deals 15% less.",
+                           "An axe-age, a sword-age, shields are cloven.")
+                .N("waves", 5f, false).N("share", 0.45f, true).N("radius", 2.2f, false).N("length", 10f, false),
+            // >>> 2.3 Stufe B: EffectSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // 2.3.0 Stufe B (PoVGemLevels.Gems23B.cs). Tags: Minion 128, Duration 32, Lightning 1024, Fire 2048, Cold 4096. Golems ohne Tag
+            // Duration: sie haben keine Dauer, Dauer-Supports wuerden passen und nichts tun. "bite" und "health" rechnet FxNow mit den
+            // Minion-Werten aus Baum und Supports (wie Fenrir's Pup); "speed" waechst trotz PoVs rankFree (.G).
+            new EffectSpec(GolemBergId, "Berg-Golem", EffectKind.GolemBerg, 128, 0, 0, "v2:minions",
+                           "Summons a small stone golem that follows you and fights for you. It has {health} of your maximum health, and its " +
+                           "blows deal {bite} of your weapon's base damage as blunt damage, raised by your minion damage. While it lives, you and " +
+                           "the golem regenerate {regen} of maximum health per second, raised by healing effect. One golem of each kind and at most two golems at once; it " +
+                           "leaves when its gem stops working on your board. If it dies, it can be called again after {cooldown} s.",
+                           "The mountain lends you a fist.")
+                .N("regen", 0.005f, true).N("health", 1.5f, true).N("bite", 0.6f, true).N("cooldown", 20f, false),
+            new EffectSpec(GolemMuspelId, "Muspel-Golem", EffectKind.GolemMuspel, 128 | 2048, 0, 0, "v2:minions",
+                           "Summons a small golem of glowing slag that follows you and fights for you. It has {health} of your maximum health, " +
+                           "and its blows deal {bite} of your weapon's base damage as fire damage, raised by your minion damage. While it lives, " +
+                           "you deal {damage} more damage. One golem of each kind and at most two golems at once; it leaves when its gem stops " +
+                           "working on your board. If it dies, it can be called again after {cooldown} s.",
+                           "Muspelheim's smallest son still burns.")
+                .N("damage", 0.1f, true).N("health", 1.5f, true).N("bite", 0.6f, true).N("cooldown", 20f, false),
+            new EffectSpec(GolemHrimId, "Hrim-Golem", EffectKind.GolemHrim, 128 | 4096, 0, 0, "v2:minions",
+                           "Summons a small golem of rime-covered rock that follows you and fights for you. It has {health} of your maximum " +
+                           "health, and its blows deal {bite} of your weapon's base damage as frost damage, raised by your minion damage. While it " +
+                           "lives, you have {crit} more critical strike chance. One golem of each kind and at most two golems at once; it leaves " +
+                           "when its gem stops working on your board. If it dies, it can be called again after {cooldown} s.",
+                           "Hoarfrost given a spine.")
+                .N("crit", 0.15f, true).N("health", 1.5f, true).N("bite", 0.6f, true).N("cooldown", 20f, false),
+            new EffectSpec(GolemEldingId, "Elding-Golem", EffectKind.GolemElding, 128 | 1024, 0, 0, "v2:minions",
+                           "Summons a small golem of storm-charged stone that follows you and fights for you. It has {health} of your maximum " +
+                           "health, and its blows deal {bite} of your weapon's base damage as lightning damage, raised by your minion damage. " +
+                           "While it lives, you have {speed} more attack and cast speed. One golem of each kind and at most two golems at once; " +
+                           "it leaves when its gem stops working on your board. If it dies, it can be called again after {cooldown} s.",
+                           "Thunder, taught to walk.")
+                .N("speed", 0.08f, true).N("health", 1.5f, true).N("bite", 0.6f, true).N("cooldown", 20f, false)
+                .G("speed"),
+            new EffectSpec(WightsId, "Ember Wights", EffectKind.EmberWights, 128 | 32 | 2048, 0, 0, "v2:minions",
+                           "Summons {count} burning wights that fly at your enemies for {duration} s. Each bite deals {bite} of your weapon's " +
+                           "base damage as fire and spirit damage, raised by your minion damage. At most {limit} wights at once; a new call " +
+                           "sends the oldest away.",
+                           "Small flames with long memories.")
+                .N("count", 2f, false).N("duration", 6f, false).N("limit", 10f, false).N("bite", 0.15f, true),
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: EffectSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: EffectSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // Tags: Damage 1, Hit 2, Area 4, Duration 32, Physical 8192, Construct 2147483648. "hold" und "trigger" stehen in rankFree;
+            // "share" und "life" wachsen mit dem Rang.
+            new EffectSpec(GleipnirId, SnareName, EffectKind.Gleipnir, 1 | 2 | 32 | 8192 | TagConstruct, 0, 3, "v2:traps",
+                           "Throws a snare at the target or the target point. It waits for up to {duration} s. When an enemy comes within " +
+                           "{trigger} m it snaps shut: it holds the enemy for {hold} s (bosses are only slowed) and deals {share} of the weapon's " +
+                           "base damage as pierce damage that causes bleeding. At most {limit} snares.",
+                           "A ribbon soft as silk, and the wolf could not break it.")
+                .N("share", 1f, true).N("duration", 20f, false).N("trigger", 1.5f, false).N("hold", 3f, false).N("limit", 3f, false),
+            new EffectSpec(PoleId, PoleName, EffectKind.NithingPole, 4 | 32 | TagConstruct, 0, 3, "v2:fortification",
+                           "Raises a nithing pole at the target point for {duration} s. Enemies within {radius} m are provoked and attack it. " +
+                           "It withstands damage equal to {life} of your maximum health. One at a time.",
+                           "Here I set up a pole of scorn.")
+                .N("life", 0.5f, true).N("duration", 10f, false).N("radius", 12f, false),
+            // <<< 2.3 Stufe D
         };
 
         // Flueche wie PoVs: 6 s, Bosse die Haelfte (GemCatalog.Curse), Wert ueber Curses.Value (Fluchwirkung, Supports).
@@ -173,6 +289,30 @@ namespace Senfdeckel.PoVGemLevels
                           "Curses the target: it takes {more} more fire and spirit damage for {duration} s. If it dies cursed, its soul " +
                           "burns: 1.5 times the curse value of its maximum health as spirit damage to enemies within 5 m, at most a " +
                           "quarter of their own maximum health. Bosses: {boss} of the effect.", "more", 0.1f, "Some doors only open downwards."),
+            // 2.3.0 Stufe A: Marken (PoVGemLevels.Gems23.cs). Eine Marke je Spieler und Ziel; sie zaehlen wie Flueche gegen das Fluchlimit.
+            new CurseSpec(MarkLoki, "Loki's Mark", "v2:crit",
+                          "Marks the target for {duration} s: it takes {more} more damage from critical hits. If it dies marked, you get " +
+                          "{refund} eitr back and your next hit within 4 s is critical (1.5 times its damage). One mark of yours per enemy; a new mark replaces the " +
+                          "old. Bosses: {boss} of the effect.", "more", 0.3f, "A liar's kiss on the brow.")
+                .X("refund", 10f, false),
+            new CurseSpec(MarkUllr, "Ullr's Mark", "v2:bow",
+                          "Marks the target for {duration} s: it takes {more} more damage from projectiles (arrows, bolts, throws, spell " +
+                          "projectiles). Each projectile hit on it sends {splinters} ethereal splinters to other enemies within 8 m, each for " +
+                          "{share} of that hit. One mark of yours per enemy; a new mark replaces the old. Bosses: {boss} of the effect.",
+                          "more", 0.2f, "The hunter's eye never leaves it.")
+                .X("splinters", 2f, false).X("share", 0.25f, true),
+            new CurseSpec(MarkSkadi, "Skadi's Mark", "v2:cold",
+                          "Marks the target for {duration} s: cold and frost build up {buildup} faster on it. If it dies marked, it bursts: " +
+                          "{burst} of its maximum health as frost damage to enemies within {radius} m, at most a quarter of their own maximum " +
+                          "health. One mark of yours per enemy; a new mark replaces the old. Bosses: {boss} of the effect.",
+                          "buildup", 0.4f, "Winter remembers its prey.")
+                .X("burst", 0.1f, true).X("radius", 4f, false),
+            new CurseSpec(MarkThor, "Thor's Mark", "v2:shock",
+                          "Marks the target for {duration} s: shock builds up {buildup} faster on it. If it dies marked, lightning leaps to up " +
+                          "to {targets} enemies within 8 m, each for {burst} of its maximum health as lightning damage, at most a quarter of " +
+                          "their own maximum health. One mark of yours per enemy; a new mark replaces the old. Bosses: {boss} of the effect.",
+                          "buildup", 0.4f, "Where the hammer points, the storm follows.")
+                .X("burst", 0.08f, true).X("targets", 3f, false),
         };
 
         const string CurseMark = "senf-curse-mark", CurseThirst = "senf-curse-thirst", CurseGrasp = "senf-curse-grasp";
@@ -374,6 +514,7 @@ namespace Senfdeckel.PoVGemLevels
                         if (d == null)
                         {
                             d = mCatCurse.Invoke(null, new object[] { c.Id, c.Name, c.Glyph, c.Text, c.Param, c.Value });
+                            for (int i = 0; i < c.Extras.Count; i++) mDefNum.Invoke(d, new object[] { c.Extras[i], c.ExtraValues[i], c.ExtraPcts[i] }); // 2.3.0
                             mDefNum.Invoke(d, new object[] { "capacity", 3f, false });
                             if (fDefFlavor != null) fDefFlavor.SetValue(d, c.Flavor);
                             if (fDefNotInDrops != null) fDefNotInDrops.SetValue(d, false);
@@ -395,7 +536,17 @@ namespace Senfdeckel.PoVGemLevels
             {
                 var rankFree = AccessTools.Field(tCat, "rankFree");
                 var set = rankFree != null ? rankFree.GetValue(null) as HashSet<string> : null;
-                if (set != null) { set.Add("temper-levels"); set.Add("quiet-max"); set.Add("length"); set.Add("extra"); set.Add("bows"); set.Add("chains"); set.Add("dash"); } // chains, dash: 2.2.0 // length: Ymir's Rift; extra, bows: Stufe 5
+                if (set != null) { set.Add("temper-levels"); set.Add("quiet-max"); set.Add("length"); set.Add("extra"); set.Add("bows"); set.Add("chains"); set.Add("dash");
+                                   set.Add("refund"); set.Add("splinters"); set.Add("slams"); set.Add("waves"); set.Add("trail"); set.Add("cull");
+                                   // >>> 2.3 Stufe B: rankFree-Namen: set.Add("name"); (nur zwischen diesen zwei Zeilen einfuegen)
+                                   // <<< 2.3 Stufe B
+                                   // >>> 2.3 Stufe C: rankFree-Namen: set.Add("name"); (nur zwischen diesen zwei Zeilen einfuegen)
+                                   set.Add("stages"); set.Add("repeats"); // Joekull's Fall, Starkad's Fury (delay, grow, fall, size, interval, speed stehen schon in PoVs Liste)
+                                   // <<< 2.3 Stufe C
+                                   // >>> 2.3 Stufe D: rankFree-Namen: set.Add("name"); (nur zwischen diesen zwei Zeilen einfuegen)
+                                   set.Add("hold"); set.Add("trigger"); // Gleipnir Snare: Haltezeit und Ausloese-Abstand
+                                   // <<< 2.3 Stufe D
+                                   } // 2.3.0 // chains, dash: 2.2.0 // length: Ymir's Rift; extra, bows: Stufe 5
             }
             catch (Exception e) { Fail("rankFree", e); }
             Color effectColour = new Color(0.4f, 0.677f, 1f); // PoVs Rollenfarbe "Effect" (auch fuer Flueche)
@@ -457,6 +608,7 @@ namespace Senfdeckel.PoVGemLevels
             EffectSpec fx;
             if (def == null || !effectByDef.TryGetValue(def, out fx)) return false;
             if (me == null || me.IsDead()) return true;
+            if (!Tier23On(fx.Id)) return true; // 2.3.0: Stufe abgeschaltet
             try
             {
                 object mods = fNodeMods.GetValue(e);
@@ -481,6 +633,26 @@ namespace Senfdeckel.PoVGemLevels
                     case EffectKind.BlackHole: BlackHole(e, ev, me, def, mods, rank, self); break;
                     case EffectKind.FreyasTouch: FreyasTouch(e, me, def, mods, rank); break;
                     case EffectKind.AstridsLead: AstridsLead(e, me, def, mods, rank, gi); break;
+                    case EffectKind.ThrudBrand: Brand23(e, ev, me, def, mods, rank, self, false); break; // 2.3.0 Stufe A
+                    case EffectKind.NiflBrand: Brand23(e, ev, me, def, mods, rank, self, true); break;
+                    case EffectKind.ValkyrieCry: ValkyrieCry(e, me, def, mods, rank, gi); break;
+                    case EffectKind.ForefathersCry: ForefathersCry(e, me, def, mods, rank, gi); break;
+                    case EffectKind.JotunnBellow: JotunnBellow(e, me, def, mods, rank, gi); break;
+                    case EffectKind.DraugrKiss: DraugrKiss(e, ev, me, def, mods, rank, self); break;
+                    case EffectKind.SwordAge: SwordAge(e, ev, me, def, mods, rank, self); break;
+                    // >>> 2.3 Stufe B: RunOwn-Faelle (nur zwischen diesen zwei Zeilen einfuegen)
+                    case EffectKind.GolemBerg: SummonGolem(e, ev, me, def, mods, rank, gi, 0); break; // 2.3.0 Stufe B (Gems23B.cs)
+                    case EffectKind.GolemMuspel: SummonGolem(e, ev, me, def, mods, rank, gi, 1); break;
+                    case EffectKind.GolemHrim: SummonGolem(e, ev, me, def, mods, rank, gi, 2); break;
+                    case EffectKind.GolemElding: SummonGolem(e, ev, me, def, mods, rank, gi, 3); break;
+                    case EffectKind.EmberWights: SummonWights(e, ev, me, def, mods, rank); break;
+                    // <<< 2.3 Stufe B
+                    // >>> 2.3 Stufe C: RunOwn-Faelle (nur zwischen diesen zwei Zeilen einfuegen)
+                    // <<< 2.3 Stufe C
+                    // >>> 2.3 Stufe D: RunOwn-Faelle (nur zwischen diesen zwei Zeilen einfuegen)
+                    case EffectKind.Gleipnir: Gleipnir(e, ev, me, def, mods, rank, self); break;
+                    case EffectKind.NithingPole: NithingPole(e, ev, me, def, mods, rank); break;
+                    // <<< 2.3 Stufe D
                 }
                 if (self.Count > 0 && mPaySelf != null) mPaySelf.Invoke(null, new object[] { me, self });
             }
@@ -533,14 +705,24 @@ namespace Senfdeckel.PoVGemLevels
                     if (why != null) why.Inc("eff", i, "effect");
                     return v * i;
                 }
-                case "heal": // Blood Draught: Supports und PoVs Heilungs-Wirkung (GemCast.With(node))
-                {
-                    float i = 1f + Inc(mods), h = HealingFactor(node);
+                case "heal": // Supports. PoVs Heilungs-Wirkung wendet PoV beim Empfaenger an (Prefix auf Character.RPC_Heal): GE schickt
+                {            // den Betrag ohne sie (FxHealSent), die Anzeige "(now X)" rechnet sie fuer den eigenen Charakter dazu.
+                    float i = 1f + Inc(mods), h = fxHealRaw ? 1f : HealingFactor(node);
                     if (why != null) { why.Inc("eff", i, "effect"); why.Tree("heal", h, "healing"); }
                     return v * i * h;
                 }
             }
             return v;
+        }
+
+        // Entscheidung des Nutzers 06.12.2026 („einmal zaehlen“): der gesendete Heilbetrag traegt die Heilungs-Wirkung nicht mehr,
+        // PoV legt sie beim Empfaenger genau einmal dazu. Vorher zaehlte sie doppelt (hier und in PoVs RPC_Heal-Prefix).
+        static bool fxHealRaw;
+        static float FxHealSent(object def, int rank, object mods, object node)
+        {
+            fxHealRaw = true;
+            try { return FxNow(def, "heal", rank, mods, node, null); }
+            finally { fxHealRaw = false; }
         }
 
         // Heilungs-Wirkung (Stat Healing) aus GemCast.With(node), wie Blood Draught sie bis 2.0.9 direkt rechnete; ohne Node 1.
@@ -721,6 +903,8 @@ namespace Senfdeckel.PoVGemLevels
             CharacterTimedDestruction ctd = go.GetComponent<CharacterTimedDestruction>();
             if (ctd != null) ctd.Trigger(Mathf.Max(1f, P(def, "duration")));
             pups.Add(pup);
+            try { ZDO pz = zoneZdo != null ? zoneZdo(pup) : null; if (pz != null) pz.Set(PupOwnerKey, me.GetPlayerID()); } // 2.3.0: Halter (Death-Song)
+            catch (Exception) { }
             if (pupWatch != null) pupWatch.Add(new PupSeen { C = pup, At = Time.time });
             PupNote("ok", PupName + ": Wolf gerufen (Leben " + pup.GetMaxHealth().ToString("0", Inv) + ", Biss " + bite.ToString("0.0", Inv) +
                           ", Minion-Schaden x" + minion.ToString("0.00", Inv) + ", " + P(def, "duration").ToString("0", Inv) + " s).");
@@ -851,7 +1035,7 @@ namespace Senfdeckel.PoVGemLevels
             if (fEvHasHit != null && (bool)fEvHasHit.GetValue(ev)) dmg = ((HitData.DamageTypes)fEvHitDamage.GetValue(ev)).GetTotalDamage();
             else if (fEvHasIncoming != null && (bool)fEvHasIncoming.GetValue(ev)) dmg = ((HitData.DamageTypes)fEvIncoming.GetValue(ev)).GetTotalDamage();
             if (!(dmg > 0f)) return;
-            float heal = dmg * FxNow(def, "heal", rank, mods, e, null); // 2.0.10: Heilungs-Wirkung jetzt in FxNow
+            float heal = dmg * FxHealSent(def, rank, mods, e); // 2.0.10: Heilungs-Wirkung jetzt in FxNow
             me.Heal(heal, true);
             Wave(CueHeal, me.transform.position, 0.8f, false);
         }
@@ -889,6 +1073,9 @@ namespace Senfdeckel.PoVGemLevels
                 string tip = fx != null && fx.Kind == EffectKind.RavensCry
                     ? name + ": you and allies nearby deal more damage, enemies near you take more damage."
                     : fx != null && fx.Kind == EffectKind.AstridsLead ? name + ": you and allies nearby move faster." // 2.2.0
+                    : fx != null && fx.Kind == EffectKind.ValkyrieCry ? name + ": you and allies nearby have increased endurance." // 2.3.0
+                    : fx != null && fx.Kind == EffectKind.ForefathersCry ? name + ": your melee hits strike more enemies, and you have increased armour."
+                    : fx != null && fx.Kind == EffectKind.JotunnBellow ? name + ": your next slams cause an aftershock."
                     : name + ": faster attacks and movement.";
                 string icon = mStatusKey != null ? mStatusKey.Invoke(null, new[] { def }) as string : null;
                 mStatusShow.Invoke(null, PadArgs(mStatusShow, new object[] { "GemEffect.own." + id, name, tip, icon, seconds, false, null, false, false, null }));
@@ -898,11 +1085,29 @@ namespace Senfdeckel.PoVGemLevels
 
         // ---------------------------------------------------------------- Wolf-Prefab (ZNetScene.Awake, wie PoVs Brood Bat)
 
+        // Entscheidung des Nutzers 06.12.2026 („volles Leben“): PoV skaliert zahme Kreaturen (Config "Tamed creature strength",
+        // Vorgabe 0,5, dazu die Biom-Leiter); der Wolf hatte dadurch etwa halbes Leben. Wie die Golems ist er jetzt ausgenommen.
+        static bool pupLeftAlone;
+        static void PupLeaveAlone()
+        {
+            if (pupLeftAlone) return;
+            pupLeftAlone = true;
+            try
+            {
+                Type t = AccessTools.TypeByName("Valheiman.Api.Creatures");
+                MethodInfo m = t != null ? AccessTools.Method(t, "LeaveAlone", new[] { typeof(string), typeof(string) }) : null;
+                if (m == null || !m.IsStatic) { WarnOnce("leavealone-pup", PupName + ": PoV Api.Creatures.LeaveAlone fehlt, PoV skaliert das Leben des Wolfs wie bei zahmen Kreaturen."); return; }
+                m.Invoke(null, new object[] { PupPrefab, "PoV Gem Extensions" });
+            }
+            catch (Exception e) { Fail("LeaveAlone (" + PupName + ")", e); }
+        }
+
         static void ScenePostfix(ZNetScene __instance)
         {
             try
             {
                 if (__instance == null) return;
+                PupLeaveAlone();
                 GameObject have = __instance.GetPrefab(PupPrefab);
                 if (have != null) { pupPrefab = have; return; }
                 GameObject wolf = __instance.GetPrefab("Wolf");
@@ -1140,6 +1345,16 @@ namespace Senfdeckel.PoVGemLevels
             }
             string ghosts = effectByDef.Count > 0 ? InitGhosts(harmony, failed) : "Geisterwaffen 0"; // Stufe 5
             string gems22 = InitGems22(harmony, failed); // 2.2.0
+            string gems23 = InitGems23(harmony, failed); // 2.3.0
+            // >>> 2.3 Stufe B: Einbau der Stufe (z. B. InitGems23B(harmony, failed);) (nur zwischen diesen zwei Zeilen einfuegen)
+            log.LogInfo(InitGems23B(harmony, failed)); // 2.3.0 Stufe B: Herolde, Golems, Ember Wights
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: Einbau der Stufe (z. B. InitGems23B(harmony, failed);) (nur zwischen diesen zwei Zeilen einfuegen)
+            InitGems23C(harmony, failed); // acht Waffen-Techniken und Starkad's Fury (Gems23C.cs)
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: Einbau der Stufe (z. B. InitGems23B(harmony, failed);) (nur zwischen diesen zwei Zeilen einfuegen)
+            log.LogInfo(InitGems23D(harmony, failed) + "."); // Fallen und Totems (Gems23D.cs)
+            // <<< 2.3 Stufe D
             MethodInfo mRpcDamage = AccessTools.Method(typeof(Character), "RPC_Damage", new[] { typeof(long), typeof(HitData) });
             MethodInfo mApply = AccessTools.Method(typeof(Character), "ApplyDamage");
             MethodInfo mRpcHeal = AccessTools.Method(typeof(Character), "RPC_Heal", new[] { typeof(long), typeof(float), typeof(bool) });
@@ -1161,7 +1376,7 @@ namespace Senfdeckel.PoVGemLevels
             }
             return "Effekte " + effectsWorking + "/" + Effects.Length + ", Flueche " + curseByDef.Count + "/" + CurseSpecs.Length +
                    (failed.Count > before ? " (teilweise)" : "") + ", Quiet Mind " + (quietDef != null ? "an" : "AUS") +
-                   ", Tempered Facet " + (temperDef != null ? "an (+" + TemperBonus + " Level)" : "AUS") + ", " + ghosts + ", " + gems22;
+                   ", Tempered Facet " + (temperDef != null ? "an (+" + TemperBonus + " Level)" : "AUS") + ", " + ghosts + ", " + gems22 + ", " + gems23;
         }
 
         static object ParseStat(string name)

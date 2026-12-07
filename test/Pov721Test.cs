@@ -227,7 +227,15 @@ public static class Pov721Test
             { "Skyfall", "senf-skyfall" }, { "BogBreath", "senf-bog-breath" }, { "RavensCry", "senf-ravens-cry" }, { "Rift", "senf-ymirs-rift" },
             { "HailOfShafts", "senf-hail-of-shafts" }, { "OdinsWrath", (string)SF("OdinId") }, { "BlackHole", (string)SF("HoleId") },
             { "FreyasTouch", (string)SF("FreyaId") }, { "AstridsLead", (string)SF("AstridId") }, { "SummonBlades", (string)SF("BladesId") },
-            { "ThrowStars", (string)SF("StarsId") }, { "SummonBows", (string)SF("BowsId") }, { "TechDamagePrefix", (string)SF("MjolnirId") }
+            { "ThrowStars", (string)SF("StarsId") }, { "SummonBows", (string)SF("BowsId") }, { "TechDamagePrefix", (string)SF("MjolnirId") },
+            // 2.3.0 Stufe A
+            { "Brand23", (string)SF("ThrudId") }, { "ValkyrieCry", (string)SF("ValkId") }, { "ForefathersCry", (string)SF("ForeId") },
+            { "JotunnBellow", (string)SF("JotunnId") }, { "SwordAge", (string)SF("SwordAgeId") },
+            // 2.3.0 Stufe C (NewVolley: gemeinsamer Aufbau fuer Rime Edge und Surtr's Strike, beide mit Tag Projectile)
+            { "GungnirImpact", (string)SF("GungnirId") }, { "HraesvelgBurst", (string)SF("HraesId") }, { "FylgjaThrow", (string)SF("FylgjaId") },
+            { "NewVolley", (string)SF("RimeEdgeId") },
+            // 2.3.0 Stufe D
+            { "NithingPole", (string)SF("PoleId") }
         };
         // 2.2.1 hatte zwei bewusste Ausnahmen (Einherjar Blades, Mjoelnir). 2.2.2: Entscheidung des Nutzers 06.12.2026, beide mit Area,
         // also keine Ausnahme mehr (jeder Nutzer von Radius(...) traegt Area)
@@ -257,8 +265,9 @@ public static class Pov721Test
         Ok(tags[(string)SF("BladesId")] == (1 | 2 | 4 | 32 | Ethereal) && tags[(string)SF("MjolnirId")] == (1 | 2 | 4 | 1024 | 1048576 | 134217728),
            "2.2.2: sonst unveraendert (Blades " + tags[(string)SF("BladesId")] + ", Mjoelnir " + tags[(string)SF("MjolnirId")] + ")");
         var auraNoArea = new List<string>();
-        foreach (object a in (Array)SF("Auras")) if ((Convert.ToInt64(F(a, "Tags")) & Area) == 0) auraNoArea.Add((string)F(a, "Name"));
-        Ok(auraNoArea.Count == 0, "alle eigenen Auren tragen Tag Area (GemAuras.Radius ab 7.2)" + (auraNoArea.Count > 0 ? " (fehlt: " + string.Join(",", auraNoArea) + ")" : ""));
+        // 2.3.0: Rime Mantle wirkt nur beim Traeger und hat keinen Radius, also bewusst ohne Area
+        foreach (object a in (Array)SF("Auras")) if ((Convert.ToInt64(F(a, "Tags")) & Area) == 0 && (string)F(a, "Id") != (string)SF("MantleId")) auraNoArea.Add((string)F(a, "Name"));
+        Ok(auraNoArea.Count == 0, "alle eigenen Auren tragen Tag Area (GemAuras.Radius ab 7.2; Rime Mantle ausgenommen, nur Traeger)" + (auraNoArea.Count > 0 ? " (fehlt: " + string.Join(",", auraNoArea) + ")" : ""));
         Ok((Convert.ToInt64(SF("FireTags")) & Area) != 0, "Living Pyre traegt Tag Area");
 
         Console.WriteLine(bad == 0 ? "ALLES OK (" + cases + " Faelle)" : "FEHLER: " + bad + " von " + cases);

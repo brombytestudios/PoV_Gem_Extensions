@@ -17,7 +17,15 @@ namespace Senfdeckel.PoVGemLevels
 {
     public partial class PoVGemLevelsPlugin
     {
-        enum ZoneKind { None, Dread, Winter, Thunder, Hearth, Calm, Cry } // Cry: Raven's Cry (Stufe 2, zeitweise Zone)
+        enum ZoneKind { None, Dread, Winter, Thunder, Hearth, Calm, Cry, Mantle, // Cry: Raven's Cry (Stufe 2, zeitweise Zone)
+                        // >>> 2.3 Stufe B: ZoneKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                        SkaldThunder, SkaldIce, SkaldAsh, // 2.3.0 Stufe B: Herolde (Gems23B.cs), wirken nur beim Traeger
+                        // <<< 2.3 Stufe B
+                        // >>> 2.3 Stufe C: ZoneKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                        // <<< 2.3 Stufe C
+                        // >>> 2.3 Stufe D: ZoneKind (Werte mit Komma am Ende) (nur zwischen diesen zwei Zeilen einfuegen)
+                        // <<< 2.3 Stufe D
+        }
 
         // ---------------------------------------------------------------- Uncut Aura Gem
 
@@ -265,6 +273,9 @@ namespace Senfdeckel.PoVGemLevels
             float strength = Convert.ToSingle(mAuraStrength.Invoke(null, new[] { node }));
             float v = ZoneNow(a, def, strength); // 2.0.10: dieselbe Formel wie der Tooltip
             if (a.Zone == ZoneKind.Thunder) { ThunderPulse(me, node, v, radius); return; }
+            if (a.Zone == ZoneKind.Mantle) { MantlePulse(node, def, v); return; } // 2.3.0: Rime Mantle wirkt nur beim Traeger, nichts im ZDO
+            if (a.Zone == ZoneKind.SkaldThunder || a.Zone == ZoneKind.SkaldIce || a.Zone == ZoneKind.SkaldAsh)
+            { Skald23BPulse(a.Id, node, def, v, strength, radius); return; } // 2.3.0 Stufe B: Herolde wirken nur beim Traeger, nichts im ZDO
             zonesNow.Add(new AuraZone { Kind = a.Zone, Radius = radius, Value = v, Self = IsBearerOnly(node) });
         }
 

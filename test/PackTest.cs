@@ -80,11 +80,11 @@ public static class PackTest
             if (zone) zones++;
             if (!zone && ((IList)F(a, "ModStats")).Count == 0) { empty++; Console.WriteLine("    weder Stat noch Zone: " + id); }
         }
-        Ok(auras.Length == 32 && missRes == 0 && missLook == 0 && empty == 0,
-           "Auren " + auras.Length + " (erwartet 23 + 9), jede mit fester Reserve und eigenem Look; Zonen-Auren " + zones);
-        Ok(zones == 5, "Zonen-Auren: Dread Presence, Fimbulwinter, Thunder Circle, Hearthfire Cloak, Calm Waters (" + zones + ")");
-        Ok(looks.Length == 33 && looks.Length <= 64 && lookIds.Contains(fireId), "Looks " + looks.Length + " (32 Auren + Living Pyre), Maske passt in 64 Bit");
-        Ok(reserves.Length == 9 + 33, "Reserve-Zeilen " + reserves.Length + " (9 PoV + 33 eigene)");
+        Ok(auras.Length == 36 && missRes == 0 && missLook == 0 && empty == 0,
+           "Auren " + auras.Length + " (erwartet 23 + 9 + 1 Rime Mantle + 3 Herolde der Stufe B aus 2.3), jede mit fester Reserve und eigenem Look; Zonen-Auren " + zones);
+        Ok(zones == 9, "Zonen-Auren: Dread Presence, Fimbulwinter, Thunder Circle, Hearthfire Cloak, Calm Waters, Rime Mantle, Thunder/Rime/Ember Skald (" + zones + ")");
+        Ok(looks.Length == 37 && looks.Length <= 64 && lookIds.Contains(fireId), "Looks " + looks.Length + " (36 Auren + Living Pyre), Maske passt in 64 Bit");
+        Ok(reserves.Length == 9 + 37, "Reserve-Zeilen " + reserves.Length + " (9 PoV + 37 eigene)");
         int eff = 0;
         foreach (object s in supports)
         {
@@ -94,7 +94,7 @@ public static class PackTest
         }
         int anyAura = 0;
         foreach (object s in supports) if ((bool)s.GetType().GetProperty("AnyAura", I).GetValue(s, null)) anyAura++;
-        Ok(supports.Length == 15 && eff == 9 && anyAura == 2, // Stufe 5: + Thousand Edges, Phantom Host
+        Ok(supports.Length == 19 && eff == 9 && anyAura == 2, // Stufe 5: + Thousand Edges, Phantom Host; 2.3.0: + Splintering Blow, Twin Ravens, Thread-Cutter; Stufe C: + Starkad's Fury
            "Supports " + supports.Length + ", davon Effekt-Supports " + eff + " (Frost und Storm Infusion getrennt, Thousand Edges, Phantom Host), an jeder Aura " + anyAura + " (Quiet Mind, Tempered Facet)");
 
         // 2) Uncut Aura Gem: Opens und IsUncut
@@ -205,15 +205,21 @@ public static class PackTest
         int dup = 0;
         foreach (Array arr in new[] { auras, supports, effects, curses })
             foreach (object o in arr) if (!ids.Add((string)F(o, "Id"))) { dup++; Console.WriteLine("    doppelte Id: " + F(o, "Id")); }
-        Ok(effects.Length == 17 && curses.Length == 5 && dup == 0, // 2.2.0: +4 Effekte, +2 Flueche
+        Ok(effects.Length == 31 && curses.Length == 9 && dup == 0, // 2.2.0: +4 Effekte, +2 Flueche; 2.3.0 Stufe A: +7 Effekte, +4 Marken; Stufe B: +5 (4 Golems, Ember Wights); Stufe D: +2 (Gleipnir Snare, Nithing Pole)
            "Effekte " + effects.Length + ", Flueche " + curses.Length + ", alle Ids eindeutig");
         int holes = 0;
         foreach (object fx in effects) holes += Holes((string)F(fx, "Text"), (IList)F(fx, "Params"), (string)F(fx, "Id"));
-        foreach (object c in curses) holes += Holes((string)F(c, "Text"), new List<string> { (string)F(c, "Param"), "duration", "boss" }, (string)F(c, "Id"));
+        foreach (object c in curses)
+        {
+            var have = new List<string> { (string)F(c, "Param"), "duration", "boss" };
+            foreach (object x in (IList)F(c, "Extras")) have.Add((string)x); // 2.3.0: Zusatzwerte der Marken
+            holes += Holes((string)F(c, "Text"), have, (string)F(c, "Id"));
+        }
         foreach (object s in supports)
         {
             var have = new List<string>();
             foreach (string n in new[] { "Benefit", "Drawback", "Extra" }) { var v = F(s, n) as string; if (v != null) have.Add(v); }
+            if ((string)F(s, "Id") == "senf-starkad") have.AddRange((string[])SF("StarkadMoreNames")); // 2.3 Stufe C: weitere Werte ueber StarkadNums
             holes += Holes((string)F(s, "Text"), have, (string)F(s, "Id"));
         }
         Ok(holes == 0, "jeder {Wert} in den Texten hat einen Param (sonst zeigt PoV die Klammer)");
@@ -321,11 +327,16 @@ public static class PackTest
         }
         bool evOk = events.Count == triggers.Length;
         foreach (int ev in events) if (ev < 101) evOk = false; // PoV nutzt 1..6
-        Ok(triggers.Length == 12 && tdup == 0 && evOk, // 2.2.0: Ragnar's Destiny (112)
+        Ok(triggers.Length == 15 && tdup == 0 && evOk, // 2.2.0: Ragnar's Destiny (112); 2.3.0: Death-Song (113), Seidr Chant (114); Stufe D: Runestone (115)
            "Trigger " + triggers.Length + ", Ids eindeutig, Ereignisse 101.." + (100 + triggers.Length) + " ohne Ueberschneidung mit PoV");
         int tholes = 0;
-        foreach (object t in triggers) tholes += Holes((string)F(t, "Text"), new List<string> { "gain", "energy", "cooldown" }, (string)F(t, "Id"));
-        Ok(tholes == 0, "Trigger-Texte (2.0.0 Energie): nur {gain}, {energy}, {cooldown}");
+        foreach (object t in triggers)
+        {
+            var have = new List<string> { "gain", "energy", "cooldown" };
+            foreach (object x in (IList)F(t, "Extras")) have.Add((string)x); // 2.3.0 Stufe D: Zusatzwerte (Runestone)
+            tholes += Holes((string)F(t, "Text"), have, (string)F(t, "Id"));
+        }
+        Ok(tholes == 0, "Trigger-Texte (2.0.0 Energie): nur {gain}, {energy}, {cooldown} und die Zusatzwerte des Triggers");
         int starved = 0;
         foreach (object t in triggers)
         {
@@ -342,11 +353,12 @@ public static class PackTest
         foreach (object t in triggers)
         {
             long tagv = (long)F(t, "Tags");
-            if (tagv != 1048576 && tagv != 2097152 && tagv != 5242880 && tagv != 16777216) { badTags++; Console.WriteLine("    unbekannte Tags: " + F(t, "Id")); }
+            if (tagv != 1048576 && tagv != 2097152 && tagv != 5242880 && tagv != 16777216 && tagv != 128 && tagv != (16777216L | 33554432L) &&
+                tagv != 2147483648L) { badTags++; Console.WriteLine("    unbekannte Tags: " + F(t, "Id")); } // Stufe D: Construct (Runestone)
             float gain = (float)F(t, "Gain"), cd = (float)F(t, "Cooldown"); // 2.0.0: Energie je Ereignis statt Chance und Kosten
             if (gain <= 0f || gain > 100f || cd <= 0f || cd > 30f) { badTags++; Console.WriteLine("    Werte ausserhalb PoVs Rahmen: " + F(t, "Id")); }
         }
-        Ok(badTags == 0, "Trigger-Tags wie PoVs Trigger (Attack, Block, Kill, Spell), Energie 1..100 je Ereignis, Ruhezeit bis 30 s");
+        Ok(badTags == 0, "Trigger-Tags wie PoVs Trigger (Attack, Block, Kill, Spell; 2.3: Minion, Spell|Channeling), Energie 1..100 je Ereignis, Ruhezeit bis 30 s");
         var tByDef = (IDictionary)SF("triggerByDef");
         object lastStand = null, onKill = null;
         foreach (object t in triggers)

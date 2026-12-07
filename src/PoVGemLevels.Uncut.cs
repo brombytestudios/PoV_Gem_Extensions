@@ -203,7 +203,7 @@ namespace Senfdeckel.PoVGemLevels
                         ws.Add(w);
                         fw.SetValue(r, on ? 0f : w);
                     }
-                    float sum = MergedWeight(ws);
+                    float sum = MergedWeight(ws) * UncutFactorNow(); // 2.3.0: mehr Rohsteine fuer den groesseren Pool
                     (isCur ? fCurWeight : fEntWeight).SetValue(kv.Key, on ? sum : 0f);
                     if (isCur) pools++; else tables++;
                     if (isCur) total += sum;
@@ -212,7 +212,7 @@ namespace Senfdeckel.PoVGemLevels
                 {
                     allLootLogged = true;
                     log.LogInfo("Uncut Gem im Loot: " + pools + " Waehrungs-Familie(n), " + tables + " Beute-Tabelle(n), Pool-Gewicht " + Num(total) +
-                                " = Summe der alten Sorten, vereint: " + (on ? "an" : "aus") + ".");
+                                " = Summe der alten Sorten x Faktor 2.3, vereint: " + (on ? "an" : "aus") + ".");
                 }
             }
             catch (Exception e) { Fail("Uncut Gem Gewicht", e); }

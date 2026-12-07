@@ -15,6 +15,9 @@
 //     Effektwerte, Puls und Tooltip rufen AuraNow/ZoneNow/FxNow), PoVs Formel in GemAuras.Strength und Pulse (7.0.2/7.0.3).
 // (11) 2.0.11: unsere Zeile heisst "Compatible supports (n)" (Schluessel gem.prop.compatible-supports), kein alter Text im Plugin,
 //     PoVs eigene "Supported by"-Zeile (gem.ui.supported) bleibt PoVs; kein PoV/Sprachdatei kennt unseren Schluessel.
+// (12) 2.3.1: Typ-Reiter (jeder Gem in genau einem Typ, aus PoVs Rolle/IsCurse/Tag Minion), Filter-Chips Element/Waffe/Art (UND,
+//     jeder weitere engt ein, 'Clear filters'), Suche ueber Typ, Tags, Waffen und Text (PoVs HayOf + CutPick.Extra), Platz in der
+//     Filter-Spalte; unser IL und die PoV-Merkmale je PoV-Fassung (GemGrants.Kinds, Subjects.OfKind, SpellGems.MayCast, HayOf).
 // Bauen: csc /target:exe /platform:x64 /r:<Mono.Cecil.dll> CutWindowTest.cs
 // Aufruf: CutWindowTest.exe <Plugin-DLL> <PoV-7.0.2-DLL> [<PoV-7.0.3-DLL>] <Suchordner...>
 using System;
@@ -100,8 +103,9 @@ public static class CutWindowTest
         MethodInfo pass = pick.GetMethod("Pass", S), elems = pick.GetMethod("ElemsOf", S);
         int fireCold = (int)elems.Invoke(null, new object[] { 2048L | 4096L | 1L });
         Ok(fireCold == 0x6, "ElemsOf Feuer+Kaelte (+Damage) = Bits 1,2 (" + fireCold + ")");
-        Ok((bool)pass.Invoke(null, new object[] { 0x1, fireCold, -1, -1 }) && (bool)pass.Invoke(null, new object[] { 0x1, fireCold, 0, 1 }) &&
-           !(bool)pass.Invoke(null, new object[] { 0x1, fireCold, 1, -1 }) && !(bool)pass.Invoke(null, new object[] { 0x1, fireCold, -1, 0 }), "Filter Art UND Element");
+        // 2.3.1: Pass(type, elems, weapons, kinds, tab, selE, selW, selK); Typ 0, Feuer+Kaelte
+        Ok((bool)pass.Invoke(null, new object[] { 0, fireCold, 0, 0, -1, 0, 0, 0 }) && (bool)pass.Invoke(null, new object[] { 0, fireCold, 0, 0, 0, 0x2, 0, 0 }) &&
+           !(bool)pass.Invoke(null, new object[] { 0, fireCold, 0, 0, 1, 0, 0, 0 }) && !(bool)pass.Invoke(null, new object[] { 0, fireCold, 0, 0, -1, 0x1, 0, 0 }), "Filter Typ UND Element");
 
         // (2) Uncut Gem
         MethodInfo opens = p.GetMethod("AllOpensRole", S), merged = p.GetMethod("MergedWeight", S), isOld = p.GetMethod("IsOldUncut", S), isAny = p.GetMethod("IsAnyUncut", S);
@@ -210,8 +214,193 @@ public static class CutWindowTest
         NamePov("7.0.2", pov2);
         if (pov3 != null) NamePov("7.0.3", pov3);
 
+        // (12) 2.3.1: Typ-Reiter (jeder Gem in genau einem), kombinierbare Filter-Chips, Suche ueber Typ, Tags, Waffen und Text
+        Filters(pick, p);
+        FiltersIl(plugin);
+        PovFilters(pov2, pick);
+        if (pov3 != null) PovFilters(pov3, pick);
+
         Console.WriteLine(bad == 0 ? "CutWindowTest: alle " + cases + " Faelle bestanden" : "CutWindowTest: " + bad + " von " + cases + " Faellen FEHLGESCHLAGEN");
         return bad == 0 ? 0 : 1;
+    }
+
+    // (12) reines Modell: Typen, Reiter, Chips, Suchzusatz, Platz in der Filter-Spalte
+    static void Filters(Type pick, Type p)
+    {
+        MethodInfo typeOf = pick.GetMethod("TypeOf", S), pass = pick.GetMethod("Pass", S), order = pick.GetMethod("TabOrder", S), wbit = pick.GetMethod("WeaponBit", S),
+                   extra = pick.GetMethod("Extra", S), rowH = pick.GetMethod("ChipRowH", S), elemsOf = pick.GetMethod("ElemsOf", S), kindsOf = pick.GetMethod("KindsOf", S);
+        if (typeOf == null || pass == null || order == null || wbit == null || extra == null || rowH == null || kindsOf == null) { Ok(false, "CutPick 2.3.1: TypeOf/Pass/TabOrder/WeaponBit/Extra/ChipRowH/KindsOf fehlen"); return; }
+        Func<int, bool, long, int> ty = (role, curse, tags) => (int)typeOf.Invoke(null, new object[] { role, curse, tags });
+        string[] words = (string[])pick.GetField("TypeWords", S).GetValue(null);
+        int types = (int)pick.GetField("Types", S).GetRawConstantValue();
+        const long Minion = 128L, Area = 4L, Proj = 8L, Move = 8589934592L, Melee = 34359738368L, Fire = 2048L, Cold = 4096L, Light = 1024L;
+        Ok(types == 8 && string.Join(",", words) == "Attack,Spell,Aura,Minion,Curse,Trigger,Support,Other" &&
+           (int)pick.GetField("TabSuitable", S).GetRawConstantValue() == -2 && (int)pick.GetField("TabAll", S).GetRawConstantValue() == -1,
+           "Typ-Reiter: " + string.Join(", ", words) + " (dazu Suitable -2 und All -1)");
+        // PoV-Rollen: Trigger 0, Effect 1, Support 2, Aura 3, Technique 4, Gift 5
+        Ok(ty(4, false, 0) == 0 && ty(1, false, 0) == 1 && ty(3, false, 0) == 2 && ty(1, true, 0) == 4 && ty(0, false, 0) == 5 && ty(2, false, 0) == 6 && ty(5, false, 0) == 7 && ty(9, false, 0) == 7,
+           "Typ aus PoVs Rolle: Technique -> Attack, Effect -> Spell, Aura -> Aura, Effect mit Curse -> Curse, Trigger, Support, Gift/unbekannt -> Other");
+        Ok(ty(1, false, Minion) == 3 && ty(3, false, Minion | Area) == 3 && ty(4, false, Minion) == 3 && ty(5, false, Minion) == 3 &&
+           ty(0, false, Minion) == 5 && ty(2, false, Minion) == 6 && ty(1, true, Minion) == 4,
+           "Tag Minion macht Spells, Auren, Techniken zum Typ Minion; Trigger, Support und Curse bleiben, was sie sind");
+        // Kuenstliches Angebot: jede Rolle x Curse x Tag-Mischung
+        var gems = new List<int[]>(); // type, elems, weapons, kinds
+        long[] tagMix = { 0, Minion, Area | Fire, Fire | Proj, Proj | Cold, Melee | Area, Move, Fire | Cold | Area | Proj, Light | Minion | Proj };
+        var rnd = new Random(231);
+        for (int role = 0; role <= 6; role++)
+            foreach (bool curse in new[] { false, true })
+                foreach (long tags in tagMix)
+                    for (int rep = 0; rep < 3; rep++)
+                        gems.Add(new[] { ty(role, curse, tags), (int)elemsOf.Invoke(null, new object[] { tags }), rnd.Next(0, 1 << 15) & rnd.Next(0, 1 << 15), (int)kindsOf.Invoke(null, new object[] { tags }) });
+        Func<int, int, int, int, int> count = (tab, e, w, k) => gems.Count(g => (bool)pass.Invoke(null, new object[] { g[0], g[1], g[2], g[3], tab, e, w, k }));
+        int sum = 0; bool inRange = gems.All(g => g[0] >= 0 && g[0] < types);
+        for (int t = 0; t < types; t++) sum += count(t, 0, 0, 0);
+        bool once = gems.All(g => Enumerable.Range(0, types).Count(t => (bool)pass.Invoke(null, new object[] { g[0], g[1], g[2], g[3], t, 0, 0, 0 })) == 1);
+        Ok(inRange && once && sum == gems.Count && count(-1, 0, 0, 0) == gems.Count,
+           gems.Count + " Gems: jeder in genau einem Typ-Reiter, Summe der Typ-Reiter = All (" + sum + ")");
+        // Reiter-Reihenfolge, leere Typen fehlen
+        Func<bool, int[], string> ord = (suit, tot) => string.Join(",", ((List<int>)order.Invoke(null, new object[] { suit, tot })).Select(x => x.ToString()).ToArray());
+        Ok(ord(true, new[] { 3, 0, 2, 1, 0, 0, 5, 0 }) == "-2,0,2,3,6,-1" && ord(false, new int[8]) == "-1" && ord(false, new[] { 1, 1, 1, 1, 1, 1, 1, 1 }) == "0,1,2,3,4,5,6,7,-1",
+           "Reiter: Suitable (wenn Passendes da ist), Typen mit Gems in fester Reihenfolge, All zuletzt (" + ord(true, new[] { 3, 0, 2, 1, 0, 0, 5, 0 }) + ")");
+        // Chips: Bits, UND-Verknuepfung, jeder weitere Chip engt ein
+        int eFC = (int)elemsOf.Invoke(null, new object[] { Fire | Cold }), kAP = (int)kindsOf.Invoke(null, new object[] { Area | Proj }), kAll = (int)kindsOf.Invoke(null, new object[] { Area | Proj | Melee | Move });
+        int bows = 1 << (int)wbit.Invoke(null, new object[] { "Bows" }), swords = 1 << (int)wbit.Invoke(null, new object[] { "Swords" });
+        Func<int, int, int, int, bool> ps = (tab, e, w, k) => (bool)pass.Invoke(null, new object[] { 1, eFC, bows, kAP, tab, e, w, k });
+        Ok(eFC == 0x6 && kAP == 0x3 && kAll == 0xF, "Chip-Bits: Element Feuer+Kaelte = " + eFC + ", Art Area+Projectile = " + kAP + ", alle vier Arten = " + kAll);
+        Ok(ps(-1, 0x2, 0, 0) && ps(-1, 0x6, 0, 0) && !ps(-1, 0x2 | 0x8, 0, 0) && ps(-1, 0x2, 0, 0x1) && !ps(-1, 0x2, 0, 0x4) && ps(-1, 0, bows, 0) &&
+           !ps(-1, 0, bows | swords, 0) && ps(1, 0x2, bows, 0x3) && !ps(0, 0x2, bows, 0x3),
+           "Chips kombinieren mit UND: Feuer, Feuer+Kaelte, Feuer+Area, Bogen passen; Feuer+Blitz, Melee, Bogen+Schwert, falscher Reiter nicht");
+        bool narrows = true; int checkedPairs = 0;
+        for (int a = 0; a < 6; a++)
+            for (int b = 0; b < 4; b++)
+            {
+                int ca = count(-1, 1 << a, 0, 0), cb = count(-1, 0, 0, 1 << b), cab = count(-1, 1 << a, 0, 1 << b);
+                if (cab > Math.Min(ca, cb)) narrows = false;
+                for (int w = 0; w < 15; w += 7) { if (count(-1, 1 << a, 1 << w, 1 << b) > cab) narrows = false; checkedPairs++; }
+            }
+        Ok(narrows && count(-1, 0x2, 0, 0x1) > 0 && count(-1, 0x2, 0, 0x1) < count(-1, 0x2, 0, 0),
+           "Jeder weitere Chip engt die Liste ein (" + checkedPairs + " Kombinationen; Feuer " + count(-1, 0x2, 0, 0) + ", Feuer+Area " + count(-1, 0x2, 0, 0x1) + ")");
+        Ok(count(-1, 0, 0, 0) == gems.Count && count(3, 0, 0, 0) > 0 && count(3, 0x8, 0, 0x2) > 0 && count(3, 0x8, 0, 0x2) <= count(3, 0, 0, 0),
+           "Ohne Chips alle Gems (ein Klick auf 'Clear filters' setzt alle Chips zurueck); Chips gelten auch im Typ-Reiter (Minion + Blitz + Projectile: " + count(3, 0x8, 0, 0x2) + ")");
+        // Waffen: PoVs WeaponKind nach Namen
+        Func<string, int> wb = n => (int)wbit.Invoke(null, new object[] { n });
+        string[] ww = (string[])pick.GetField("WeaponWords", S).GetValue(null);
+        string[] kindNames = { "Swords", "Knives", "Clubs", "Polearms", "Spears", "Axes", "Unarmed", "Bows", "Crossbows", "ElementalMagic", "BloodMagic", "Pickaxes", "BareHands", "Bombs", "Scepters", "Traps", "Torch" };
+        var bits = kindNames.Select(wb).ToList();
+        Ok(bits.All(b => b >= 0 && b < ww.Length) && bits.Distinct().Count() == ww.Length && wb("Unarmed") == wb("BareHands") && wb("ElementalMagic") == wb("BloodMagic") &&
+           wb("ElementalMagic") == (int)pick.GetField("WeaponStaves", S).GetRawConstantValue() && wb("None") == -1 && wb("Quark") == -1 && ww[wb("Bows")] == "Bows" && ww[wb("ElementalMagic")] == "Staves",
+           "Waffen-Chips: 17 PoV-Waffenarten -> " + ww.Length + " Chips (Unarmed/BareHands = Fists, ElementalMagic/BloodMagic = Staves), None und Unbekanntes ohne Chip");
+        // Suche: Zusatz zum Heuhaufen; Treffer wie PoVs Matches (jedes Wort muss vorkommen, nach FoldSearch = Kleinbuchstaben)
+        Func<int, int, int, int, string, string> ex = (t, e, w, k, r) => ((string)extra.Invoke(null, new object[] { t, e, w, k, r })).ToLowerInvariant();
+        Func<string, string, bool> finds = (hay, q) => q.ToLowerInvariant().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).All(x => hay.IndexOf(x, StringComparison.Ordinal) >= 0);
+        string staves = ex(3, eFC, bows | (1 << wb("ElementalMagic")), kAP, "Melee weapons and staves");
+        Ok(finds(staves, "minion") && finds(staves, "bow") && finds(staves, "staff") && finds(staves, "staves") && finds(staves, "frost") && finds(staves, "cold") &&
+           finds(staves, "fire area") && finds(staves, "projectile bow minion") && finds(staves, "melee weapons") && !finds(staves, "sword") && !finds(staves, "lightning") && !finds(staves, "curse"),
+           "Suchzusatz: Typ (minion), Waffe (bow, staff), Element (frost fuer Cold), Art (area, projectile), PoVs Waffen-Zeile; fremde Worte treffen nicht");
+        string povHay = "ember wights\nspell\nfire, minion\nsummons wights that burn enemies for 6 s\n".ToLowerInvariant() + ex(3, 0x2, 0, 0, null);
+        Ok(finds(povHay, "burn") && finds(povHay, "minion") && finds(povHay, "wights fire") && !finds(povHay, "bow") && ex(1, 0, 0, 0, null).Trim() == "spell",
+           "Suche ueber Text und Tags: 'burn' (Beschreibung), 'minion' (Tag und Typ), mehrere Worte = alle muessen vorkommen; ein Gem ohne Waffe traegt kein Waffenwort");
+        // Filter-Spalte: auch mit allen 25 Chips (13 Zeilen, 3 Koepfe) passt alles in die Spalte; Fenstergroesse unveraendert
+        Func<string, float> cf = n => Convert.ToSingle(p.GetField(n, S).GetRawConstantValue());
+        float side = cf("CwSideH"), top = 60f, headH = 20f;
+        float h13 = (float)rowH.Invoke(null, new object[] { 13, 3, side - top - 4f, headH, 26f }), h3 = (float)rowH.Invoke(null, new object[] { 3, 2, side - top - 4f, headH, 26f });
+        Ok(top + 3 * headH + 13 * h13 <= side + 0.01f && h13 >= 20f && h3 == 26f && (float)rowH.Invoke(null, new object[] { 40, 3, side - top - 4f, headH, 26f }) >= 12f,
+           "Filter-Spalte: 25 Chips in 13 Zeilen mit 3 Koepfen passen (Zeile " + h13 + " px), wenige Chips bleiben bei 26 px");
+        Ok(cf("CwW") == 1060f && cf("CwH") == 720f && cf("CwGridY") + side <= 600f && cf("CwGridX") + cf("CwGridW") <= cf("CwW") - 16f && 16f + 210f <= cf("CwGridX") && 94f + 30f <= cf("CwGridY"),
+           "Fenster bleibt 1060 x 720 (wie 2.0.8: passt bei kleinen Aufloesungen, Ebene ueber dem Chat); Reiterleiste, Filter-Spalte und Raster ueberlappen nicht");
+    }
+
+    // (12) unser IL: Typ und Chips kommen aus PoVs Merkmalen, die Suche aus PoVs Heuhaufen plus Zusatz, Bedienung wie bisher
+    static void FiltersIl(string plugin)
+    {
+        var mine = ModuleDefinition.ReadModule(plugin);
+        var pt = mine.GetType("Senfdeckel.PoVGemLevels.PoVGemLevelsPlugin");
+        if (!pt.Methods.Any(x => x.Name == "CwWeaponsOf")) { Ok(false, "Plugin ohne 2.3.1-Fenster (CwWeaponsOf fehlt)"); return; }
+        var collect = M(pt, "CwCollect");
+        Ok(Seq(collect, "ldsfld:mCwShownTags", "ldsfld:fCwDefRole", "call:CwIsCurse", "call:TypeOf", "call:ElemsOf", "call:KindsOf", "call:CwWeaponsOf"),
+           "CwCollect: Typ aus PoVs ShownTags, GemDef.Role und IsCurse; Chips aus Tags und Waffenarten");
+        Ok(Seq(collect, "ldsfld:mCwHayOf", "call:CwRequires", "call:Extra", "call:CwFold"),
+           "CwCollect: Heuhaufen = PoVs HayOf + gefalteter Zusatz (Typ, Waffen, Frost, PoVs Waffen-Zeile)");
+        Ok(Seq(M(pt, "CwWeaponsOf"), "ldsfld:mCwKinds", "call:WeaponBit", "ldsfld:fCwDefReplaces", "ldsfld:mCwAnyWeapon", "WeaponStaves", "ldsfld:fCwDefCastWith", "ldsfld:cwSubjectBit") ||
+           Seq(M(pt, "CwWeaponsOf"), "ldsfld:mCwKinds", "call:WeaponBit", "ldsfld:fCwDefReplaces", "ldsfld:mCwAnyWeapon", "ldsfld:fCwDefCastWith", "ldsfld:cwSubjectBit"),
+           "Waffen eines Gems: PoVs GemGrants.Kinds; Spells von Hand wie PoVs MayCast (Stab, ausser AnyWeapon; dazu CastWith)");
+        Ok(Seq(M(pt, "CwBindSubjects"), "ldsfld:tCwWeaponKind", "call:WeaponBit", "ldsfld:mCwOfKind"), "Subject -> Waffen-Chip ueber PoVs Subjects.OfKind(WeaponKind)");
+        var init = Strings(M(pt, "InitCutWindow"));
+        Ok(new[] { "IsCurse", "Curse", "CastWith", "Kinds", "AnyWeapon", "OfKind", "RequiresWord", "FoldSearch", "PassiveTree.WeaponKind", "PassiveTree.Subjects", "PassiveTree.Wiki" }.All(init.Contains),
+           "Bindung an GemDef.IsCurse/CastWith, GemGrants.Kinds, SpellGems.AnyWeapon, Subjects.OfKind, GemWeapons.RequiresWord, Wiki.FoldSearch");
+        Ok(Seq(M(pt, "CwHit"), "ldsfld:cwSuitable", "call:Pass", "ldsfld:cwMatch") && Seq(M(pt, "CwMatchWords"), "ldsfld:mCwMatches", "ldsfld:cwHay", "ldsfld:cwWords"),
+           "Treffer = Suitable-Liste (nur im Reiter Suitable) UND CutPick.Pass UND PoVs Matches auf dem Heuhaufen");
+        var refresh = M(pt, "CwRefresh");
+        Ok(Seq(refresh, "call:CwMatchWords", "call:TabOrder", "call:CwTabLabel", "call:CwCount", "call:CwTabBtn", "call:CwDrawFilters", "call:Paginate"),
+           "Anzeige: Reiter mit Trefferzahl, Filter-Spalte, dann die Seiten");
+        Ok(Seq(refresh, "call:Paginate", "ldsfld:cwSel", "call:CwShown", "stsfld:cwSel", "call:CwDrawPage"),
+           "Ein ausgeblendeter Gem bleibt nicht gewaehlt (Cut und Gamepad-A treffen nur Sichtbares)");
+        var filt = M(pt, "CwDrawFilters");
+        var fs = Strings(filt);
+        Ok(fs.Contains("PGE_Hits") && fs.Contains("PGE_ClearFilters") && fs.Contains("{0} of {1} gems") && fs.Contains("Clear filters") && fs.Contains("Element") && fs.Contains("Weapon") && fs.Contains("Kind") &&
+           Seq(filt, "call:CwCount", "call:CwChipLabel", "call:CwChip"),
+           "Filter-Spalte: Trefferzahl '{0} of {1} gems', 'Clear filters', Gruppen Element/Weapon/Kind (englische Texte), Chips mit Trefferzahl");
+        Ok(Seq(M(pt, "CwToggleChip"), "ldsfld:cwSelE", "xor") && Seq(M(pt, "CwToggleChip"), "call:CwRefresh") &&
+           Seq(M(pt, "CwClearChips"), "stsfld:cwSel", "stsfld:cwSel", "stsfld:cwSel", "call:CwRefresh"),
+           "Chip-Klick schaltet um (an/aus), 'Clear filters' setzt alle drei Gruppen in einem Klick zurueck");
+        Ok(Seq(M(pt, "CwInput"), "JoyTabLeft", "call:CwStepTab", "JoyTabRight", "call:CwStepTab", "JoyButtonA", "call:CwCutNow") && Seq(M(pt, "CwStepTab"), "call:TabOrder", "call:CwPickTab"),
+           "Gamepad wie bisher: Schultertasten wechseln den Reiter, Steuerkreuz waehlt, A schleift");
+        Ok(Seq(M(pt, "CwTyped"), "ldsfld:mCwWords", "ldsfld:cwTab", "call:CwRefresh") && Seq(M(pt, "CwBuild"), "ldftn:CwTyped", "ldsfld:mCwSearchField", "call:CwWireSearchKeys"),
+           "Suche: PoVs Words, PoVs Suchfeld mit der Tastensperre aus 2.0.9 (CwWireSearchKeys), Tippen im Reiter Suitable wechselt zu All");
+        var open = M(pt, "CwOpen");
+        Ok(Seq(open, "stsfld:cwSelK", "ldsfld:cwSuitable", "stsfld:cwTab") || Seq(open, "stsfld:cwSelE", "ldsfld:cwSuitable", "stsfld:cwTab"),
+           "Frisch geoeffnet: keine Chips, Reiter Suitable (wenn es Passendes gibt), sonst All");
+    }
+
+    // (12) PoV: die Merkmale, aus denen Typ, Chips und Suche kommen, gibt es in dieser PoV-Fassung so, wie das Plugin sie liest
+    static void PovFilters(string path, Type pick)
+    {
+        var m = ModuleDefinition.ReadModule(path);
+        string ver = "PoV " + m.Assembly.Name.Version;
+        var def = m.GetType("PassiveTree.Gems.GemDef");
+        var role = m.GetType("PassiveTree.Gems.Role");
+        var tag = m.GetType("PassiveTree.Gems.Tag");
+        var w = m.GetType("PassiveTree.Gems.GemCutWindow");
+        Func<TypeDefinition, string, long> ev = (t, n) => { var f = t.Fields.FirstOrDefault(x => x.Name == n && x.HasConstant); return f == null ? long.MinValue : Convert.ToInt64(f.Constant); };
+        Ok(ev(role, "Trigger") == 0 && ev(role, "Effect") == 1 && ev(role, "Support") == 2 && ev(role, "Aura") == 3 && ev(role, "Technique") == 4 &&
+           def.Fields.Any(f => f.Name == "Role" && f.FieldType.Name == "Role") && def.Fields.Any(f => f.Name == "Curse" && f.FieldType.Name == "String"),
+           ver + ": Role Trigger 0, Effect 1, Support 2, Aura 3, Technique 4; GemDef.Role und GemDef.Curse");
+        var isCurse = def.Methods.FirstOrDefault(x => x.Name == "get_IsCurse"); var isSpell = def.Methods.FirstOrDefault(x => x.Name == "get_IsSpell"); var isAura = def.Methods.FirstOrDefault(x => x.Name == "get_IsAura");
+        Ok(isCurse != null && Seq(isCurse, "ldfld:GemDef::Curse", "ldnull") && isSpell != null && Seq(isSpell, "ldfld:GemDef::Role", "ldc.i4.1", "get_IsCurse") &&
+           isAura != null && Seq(isAura, "ldfld:GemDef::Role", "ldc.i4.3"),
+           ver + ": IsCurse = Curse != null, IsSpell = Effect ohne Curse, IsAura = Rolle Aura (daraus Curse, Spell, Aura)");
+        var inCat = w.Methods.FirstOrDefault(x => x.Name == "In");
+        Ok(inCat != null && Seq(inCat, "ldfld:GemDef::Role", "ldc.i4.4", "get_IsSpell", "ldfld:GemDef::Role", "ldc.i4.2", "ldfld:GemDef::Role", "ldc.i4.0", "get_IsAura", "get_IsCurse"),
+           ver + ": PoVs Fenster teilt nach denselben Merkmalen ein (In: Technique, IsSpell, Support, Trigger, IsAura, IsCurse)");
+        long melee = ev(tag, "Melee");
+        Ok(ev(tag, "Minion") == 128 && ev(tag, "Area") == 4 && ev(tag, "Projectile") == 8 && ev(tag, "Movement") == 8589934592L && (melee == 34359738368L || melee == long.MinValue) &&
+           ev(tag, "Physical") == 8192 && ev(tag, "Fire") == 2048 && ev(tag, "Cold") == 4096 && ev(tag, "Lightning") == 1024 && ev(tag, "Poison") == 16384 && ev(tag, "Spirit") == 524288,
+           ver + ": Tags Minion, Area, Projectile, Movement, sechs Elemente mit den erwarteten Werten; Melee " + (melee == long.MinValue ? "gibt es hier noch nicht (Chip fehlt dann)" : "da"));
+        var grants = m.GetType("PassiveTree.Gems.GemGrants");
+        var kinds = grants != null ? grants.Methods.FirstOrDefault(x => x.Name == "Kinds" && x.IsStatic && x.Parameters.Count == 1) : null;
+        var subjects = m.GetType("PassiveTree.Subjects");
+        var ofKind = subjects != null ? subjects.Methods.FirstOrDefault(x => x.Name == "OfKind" && x.IsStatic && x.Parameters.Count == 1 && x.Parameters[0].ParameterType.Name == "WeaponKind") : null;
+        Ok(kinds != null && kinds.ReturnType.FullName.Contains("HashSet") && kinds.ReturnType.FullName.Contains("WeaponKind") && Seq(kinds, "ldfld:GemDef::Chips", "ldfld:GemDef::OnKinds") && ofKind != null,
+           ver + ": GemGrants.Kinds(GemDef) -> HashSet<WeaponKind> aus Chips und OnKinds; Subjects.OfKind(WeaponKind)");
+        var wk = m.GetType("PassiveTree.WeaponKind");
+        MethodInfo wbit = pick.GetMethod("WeaponBit", S);
+        var noChip = wk.Fields.Where(f => f.HasConstant && f.Name != "None" && (wbit == null || (int)wbit.Invoke(null, new object[] { f.Name }) < 0)).Select(f => f.Name).ToList();
+        Ok(noChip.Count == 0 && ev(wk, "ElementalMagic") == 10 && ev(wk, "BloodMagic") == 11,
+           ver + ": jede WeaponKind hat einen Waffen-Chip (" + (wk.Fields.Count(f => f.HasConstant) - 1) + " Arten" + (noChip.Count > 0 ? ", ohne Chip: " + string.Join(",", noChip.ToArray()) : "") + ")");
+        var spells = m.GetType("PassiveTree.Gems.SpellGems");
+        var mayCast = spells.Methods.FirstOrDefault(x => x.Name == "MayCast"); var anyW = spells.Methods.FirstOrDefault(x => x.Name == "AnyWeapon" && x.IsStatic && x.Parameters.Count == 1);
+        var staff = spells.Methods.FirstOrDefault(x => x.Name == "Staff" && x.Parameters.Count == 1);
+        Ok(mayCast != null && anyW != null && staff != null && Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Staff") &&
+           Seq(staff, "ldfld:WeaponProfile::Kind", "ldc.i4.s:10", "sub", "ldc.i4.1", "bgt") && def.Fields.Any(f => f.Name == "CastWith" && f.FieldType.IsArray),
+           ver + ": Spells von Hand: MayCast = jede Waffe (AnyWeapon) oder ein Stab (WeaponKind 10/11); GemDef.CastWith ist ein Feld");
+        var hay = w.Methods.FirstOrDefault(x => x.Name == "HayOf"); var matches = w.Methods.FirstOrDefault(x => x.Name == "Matches"); var wordsM = w.Methods.FirstOrDefault(x => x.Name == "Words");
+        Ok(hay != null && Seq(hay, "call:GemCatalog::Name", "call:GemCatalog::RoleLabel", "call:GemCatalog::TagWords", "call:GemCatalog::Describe", "ldfld:GemDef::Text", "call:Wiki::FoldSearch") &&
+           matches != null && Seq(matches, "ldc.i4.4", "IndexOf") && wordsM != null && Seq(wordsM, "call:Wiki::FoldSearch", "Split"),
+           ver + ": PoVs Heuhaufen = Name, Rolle, Tags, Text der Stufe, Rohtext (gefaltet); Matches = jedes Wort muss vorkommen");
+        var gw = m.GetType("PassiveTree.Gems.GemWeapons"); var wiki = m.GetType("PassiveTree.Wiki");
+        Ok(gw != null && gw.Methods.Any(x => x.Name == "RequiresWord" && x.IsStatic && x.Parameters.Count == 1 && x.ReturnType.Name == "String") &&
+           wiki != null && wiki.Methods.Any(x => x.Name == "FoldSearch" && x.IsStatic && x.Parameters.Count == 1 && x.ReturnType.Name == "String"),
+           ver + ": GemWeapons.RequiresWord(GemDef) und Wiki.FoldSearch(string)");
     }
 
     // (3) IL: unser Fenster (eigene Methode: Mono.Cecil erst nach AssemblyResolve laden)
@@ -519,6 +708,8 @@ public static class CutWindowTest
         var v = callersN("V", 3); // V(def, param, rank); V(float, float) ist eine Optik-Hilfe
         Ok(v.Count == 1 && v[0] == "FxNow", "Effekte: rangabhaengige Werte (GemCatalog.Value ueber V) liest nur FxNow (" + string.Join(",", v.ToArray()) + ")");
         var fx = callers("FxNow");
+        // 2.3: Heilungen laufen ueber FxHealSent (FxNow ohne die Heilungs-Wirkung, die PoV beim Empfaenger anwendet)
+        if (fx.Contains("FxHealSent")) fx.AddRange(callers("FxHealSent").Where(x => !fx.Contains(x)).ToList());
         var want = new[] { "RunOwn", "Skyfall", "BogBreath", "SummonPup", "RavensCry", "RuneWard", "BloodDraught", "SwiftFury", "Rift",
                            "HailOfShafts", "SummonBlades", "ThrowStars", "SummonBows", "TryNow" };
         Ok(want.All(fx.Contains), "Alle 13 Effekt-Wirkungen und der Tooltip (TryNow) rufen FxNow (" + string.Join(",", fx.ToArray()) + ")");

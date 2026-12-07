@@ -2,10 +2,16 @@
 // alle Uncut Gems das UI Ueberarbeiten und Uebersichtlicher machen, mit Suche und Kategorien. Am besten ohne das man Scrollen muss";
 // danach direkt: "I want all uncut gems unified in one Uncut gem with the same functions like this window in the screenshot and all
 // Categories" - Screenshot = PoVs Schleiffenster ab 7.0.3: Suitable mit "For <Skill>", Kacheln, Cut, Close).
-// - Eigenes Panel unter PoVs GemCutWindow-root (PoVs Canvas und Holz-Look), PoVs "win" wird ausgeblendet. Links Kategorien wie PoV
-//   (Suitable, All, Attack, Spell, Movement, Support, Trigger, Aura, Curse; leere weg), oben Suche (PoVs Suchfeld und Heuhaufen
-//   HayOf/Words/Matches) und Element-Leiste, Mitte Kacheln 7 x 4 je Seite mit PoVs Kachel-Text und PoVs Vorschau-Tooltip, Blaettern statt
+// - Eigenes Panel unter PoVs GemCutWindow-root (PoVs Canvas und Holz-Look), PoVs "win" wird ausgeblendet. Oben Suche (PoVs Suchfeld und
+//   Heuhaufen HayOf/Words/Matches), Mitte Kacheln 7 x 4 je Seite mit PoVs Kachel-Text und PoVs Vorschau-Tooltip, Blaettern statt
 //   Scrollen (Knoepfe, Mausrad, Gamepad-Schultertasten).
+// - 2.3.1 (Wunsch des Nutzers 06.12.2026): statt der Kategorien links und der Element-Leiste (je eine Auswahl)
+//   * Typ-Reiter ueber dem Raster: Suitable, Attack, Spell, Aura, Minion, Curse, Trigger, Support, (Other), All, jeder mit Trefferzahl.
+//     Jeder Gem steht in genau einem Typ-Reiter (CutPick.TypeOf aus PoVs Rolle, IsCurse, Tag Minion) und in All.
+//   * Filter-Chips links, an- und abwaehlbar und kombinierbar (UND): Element (PoVs Tags), Waffe (PoVs WeaponKind ueber
+//     GemGrants.Kinds, fuer Spells von Hand der Stab wie SpellGems.MayCast), Art (Tags Area, Projectile, Melee, Movement).
+//     Darueber die Trefferzahl und "Clear filters".
+//   * Suche: PoVs Heuhaufen (Name, Rolle, Tags, Text der Stufe) plus Typ, Waffen und "Frost" (CutPick.Extra).
 // - PoV-Logik unveraendert: Kandidaten = PoVs Liste "cuts" nach Fill (Reihenfolge, Sperrgrund Entry.Why), Schneiden =
 //   GemCut.Cut(blank, def) und bei null GemCutWindow.Close() (PoV 7.0.2 Kachel, 7.0.3 CutChosen), Heben = GemCut.Raise(blank, rr) wie
 //   PoVs Heben-Knopf (RaisableFor(uncut, RankOf(blank)), hoechstens 4), Schliessen wie PoVs Update.
@@ -33,22 +39,114 @@ namespace Senfdeckel.PoVGemLevels
         internal const float CellH = 112f, HeadH = 30f, PageH = 4 * 112f;
         internal static readonly long[] ElemTags = { 8192L, 2048L, 4096L, 1024L, 16384L, 524288L };
         internal static readonly string[] ElemWords = { "Physical", "Fire", "Cold", "Lightning", "Poison", "Spirit" };
+        // 2.3.1: Wort, das die Suche zusaetzlich findet (PoVs Tag heisst Cold, Valheims Schaden Frost)
+        internal static readonly string[] ElemAlso = { null, null, "Frost", null, null, null };
+
+        // 2.3.1: Typ-Reiter. Jeder Gem hat genau einen Typ, abgeleitet aus PoVs Rolle (Gems.Role: Trigger 0, Effect 1, Support 2,
+        // Aura 3, Technique 4, Gift 5), PoVs IsCurse und PoVs Tag Minion. Keine eigene Einteilung: dieselben Merkmale, nach denen
+        // PoVs Fenster seine Kategorien fuellt (GemCutWindow.In), nur ohne Ueberschneidung. Movement ist darum ein Chip, kein Reiter.
+        internal const int TabSuitable = -2, TabAll = -1;
+        internal const int TAttack = 0, TSpell = 1, TAura = 2, TMinion = 3, TCurse = 4, TTrigger = 5, TSupport = 6, TOther = 7, Types = 8;
+        internal static readonly string[] TypeWords = { "Attack", "Spell", "Aura", "Minion", "Curse", "Trigger", "Support", "Other" };
+        internal const long TagArea = 4L, TagProjectile = 8L, TagMinion = 128L, TagMovement = 8589934592L, TagMelee = 34359738368L;
+        // Chips "Art": PoVs Tags Area, Projectile, Melee (ab PoV 7.1), Movement
+        internal static readonly long[] KindTags = { TagArea, TagProjectile, TagMelee, TagMovement };
+        internal static readonly string[] KindWords = { "Area", "Projectile", "Melee", "Movement" };
+        // Chips "Waffe": PoVs WeaponKind, nach Namen (verschobene Zahlen stoeren so nicht). Unarmed und BareHands sind ein Chip,
+        // ElementalMagic und BloodMagic auch (PoVs SpellGems.Staff nimmt beide als Stab).
+        internal static readonly string[] WeaponWords = { "Swords", "Knives", "Clubs", "Polearms", "Spears", "Axes", "Fists", "Bows", "Crossbows",
+                                                          "Staves", "Pickaxes", "Bombs", "Scepters", "Traps", "Torches" };
+        internal static readonly string[] WeaponAlso = { null, "Knife", null, null, null, null, "Unarmed", null, null, "Staff", null, null, null, null, null };
+        internal const int WeaponStaves = 9;
 
         internal struct Row { public int Section; public int Start; public int Count; public bool Head; }
 
-        internal static int ElemsOf(long tags)
+        internal static int MaskOf(long tags, long[] table)
         {
             int m = 0;
-            for (int i = 0; i < ElemTags.Length; i++) if ((tags & ElemTags[i]) != 0) m |= 1 << i;
+            for (int i = 0; i < table.Length; i++) if ((tags & table[i]) != 0) m |= 1 << i;
             return m;
         }
 
-        // kind/elem < 0 = alle
-        internal static bool Pass(int kinds, int elems, int kind, int elem)
+        internal static int ElemsOf(long tags) { return MaskOf(tags, ElemTags); }
+        internal static int KindsOf(long tags) { return MaskOf(tags, KindTags); }
+
+        internal static int TypeOf(int role, bool curse, long tags)
         {
-            if (kind >= 0 && (kinds & (1 << kind)) == 0) return false;
-            if (elem >= 0 && (elems & (1 << elem)) == 0) return false;
-            return true;
+            if (role == 0) return TTrigger;
+            if (role == 2) return TSupport;
+            if (role != 1 && role != 3 && role != 4 && role != 5) return TOther;
+            if (curse) return TCurse;
+            if ((tags & TagMinion) != 0) return TMinion;
+            if (role == 3) return TAura;
+            if (role == 1) return TSpell;
+            if (role == 4) return TAttack;
+            return TOther; // Gift: der Uncut Gem oeffnet es nie
+        }
+
+        // Bit des Waffen-Chips zu PoVs WeaponKind-Namen, -1 = kein Chip (None, unbekannte Art)
+        internal static int WeaponBit(string kind)
+        {
+            switch (kind)
+            {
+                case "Swords": return 0;
+                case "Knives": return 1;
+                case "Clubs": return 2;
+                case "Polearms": return 3;
+                case "Spears": return 4;
+                case "Axes": return 5;
+                case "Unarmed": case "BareHands": return 6;
+                case "Bows": return 7;
+                case "Crossbows": return 8;
+                case "ElementalMagic": case "BloodMagic": return WeaponStaves;
+                case "Pickaxes": return 10;
+                case "Bombs": return 11;
+                case "Scepters": return 12;
+                case "Traps": return 13;
+                case "Torch": return 14;
+            }
+            return -1;
+        }
+
+        // tab < 0 = jeder Typ (TabAll; bei TabSuitable prueft der Aufrufer die Liste). Chips: jeder gewaehlte muss passen (UND),
+        // darum engt jeder weitere Chip die Liste ein.
+        internal static bool Pass(int type, int elems, int weapons, int kinds, int tab, int selE, int selW, int selK)
+        {
+            if (tab >= 0 && type != tab) return false;
+            return (elems & selE) == selE && (weapons & selW) == selW && (kinds & selK) == selK;
+        }
+
+        // Zusatz zum Heuhaufen der Suche. PoVs HayOf kennt schon Name, Rolle, Tags (uebersetzt und englisch), den Text der Stufe und
+        // den Rohtext; dazu kommen der Typ, die Waffen der Chips, "Frost" fuer Cold und PoVs Waffen-Zeile (requires).
+        internal static string Extra(int type, int elems, int weapons, int kinds, string requires)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (type >= 0 && type < TypeWords.Length) sb.Append('\n').Append(TypeWords[type]);
+            for (int i = 0; i < ElemWords.Length; i++)
+                if ((elems & (1 << i)) != 0) { sb.Append('\n').Append(ElemWords[i]); if (ElemAlso[i] != null) sb.Append(' ').Append(ElemAlso[i]); }
+            for (int i = 0; i < WeaponWords.Length; i++)
+                if ((weapons & (1 << i)) != 0) { sb.Append('\n').Append(WeaponWords[i]); if (WeaponAlso[i] != null) sb.Append(' ').Append(WeaponAlso[i]); }
+            for (int i = 0; i < KindWords.Length; i++)
+                if ((kinds & (1 << i)) != 0) sb.Append('\n').Append(KindWords[i]);
+            if (!string.IsNullOrEmpty(requires)) sb.Append('\n').Append(requires);
+            return sb.ToString();
+        }
+
+        // Reihenfolge der Reiter: Suitable (wenn es Passendes gibt), die Typen mit Gems, All
+        internal static List<int> TabOrder(bool suitable, int[] typeTotals)
+        {
+            var l = new List<int>();
+            if (suitable) l.Add(TabSuitable);
+            for (int t = 0; t < Types; t++) if (typeTotals != null && t < typeTotals.Length && typeTotals[t] > 0) l.Add(t);
+            l.Add(TabAll);
+            return l;
+        }
+
+        // Filter-Spalte: Zeilenhoehe so, dass alle Chip-Zeilen und Gruppenkoepfe in die Spalte passen (hoechstens max)
+        internal static float ChipRowH(int rows, int heads, float avail, float headH, float max)
+        {
+            if (rows <= 0) return max;
+            return Math.Min(max, Math.Max(12f, (avail - heads * headH) / rows));
         }
 
         // Abschnitte (mit oder ohne Kopf) -> Seiten nach Hoehe; ein Abschnitt, der auf die naechste Seite laeuft, wiederholt seinen Kopf.
@@ -96,8 +194,9 @@ namespace Senfdeckel.PoVGemLevels
 
     public partial class PoVGemLevelsPlugin
     {
-        const float CwW = 1060f, CwH = 720f, CwGridX = 236f, CwGridY = 130f, CwGridW = 808f, CwCell = 104f;
-        static readonly string[] CwKindNames = { "Attack", "Spell", "Movement", "Support", "Trigger", "Aura", "Curse" };
+        const float CwW = 1060f, CwH = 720f, CwGridX = 236f, CwGridY = 130f, CwGridW = 808f, CwCell = 104f, CwSideH = 462f;
+        // PoVs Kategorie (GemCutWindow.Cat) je Typ-Reiter, fuer PoVs Namen und Uebersetzung; null = eigener Text (Minion: PoVs Tag-Wort)
+        static readonly string[] CwTypeCats = { "Attack", "Spell", "Aura", null, "Curse", "Trigger", "Support", null };
 
         static ConfigEntry<bool> cfgCutWindow;
         static bool cwBound, cwBroken, cwActive, cwBridgeDone;
@@ -108,27 +207,34 @@ namespace Senfdeckel.PoVGemLevels
         static MethodInfo mCwClose, mCwIsOpen, mCwGui, mCwIn, mCwCatName, mCwHayOf, mCwWords, mCwMatches, mCwMark, mCwLabel, mCwButton,
                           mCwCut, mCwRaise, mCwRaisableFor, mCwRankOf, mCwLevelOfTier, mCwItemOf, mCwArtCut, mCwName, mCwColour, mCwHex,
                           mCwShownTags, mCwTagWords, mCwTip, mCwWood, mCwSunken, mCwSearchField, mCwGameLook, mCwIsSpell, mCwMayCast,
-                          mCwWhyNotFeed, mCwSupports, mCwState, mCwAt, mCwIsOpenCell, mCwOnItem;
-        static object[] cwCats;     // Cat-Werte zu CwKindNames (null, wenn es die Kategorie nicht gibt)
+                          mCwWhyNotFeed, mCwSupports, mCwState, mCwAt, mCwIsOpenCell, mCwOnItem,
+                          mCwIsCurse, mCwKinds, mCwAnyWeapon, mCwOfKind, mCwRequires, mCwFold; // 2.3.1
+        static FieldInfo fCwDefCastWith, fCwDefCurse;
+        static Type tCwWeaponKind;
+        static Dictionary<int, int> cwSubjectBit; // PoV Subject (Zahl) -> Bit des Waffen-Chips, ueber PoVs Subjects.OfKind
+        static object[] cwCats;     // Cat-Werte zu CwTypeCats (null, wenn es die Kategorie nicht gibt)
         static object cwCatAll, cwCatSuitable;
         static Action cwBridgeFilled;
 
         // Zustand des offenen Fensters
         static object cwPov;
         static GameObject cwPanel;
-        static RectTransform cwGrid, cwCats0, cwElemBar, cwRaiseBar;
+        static RectTransform cwGrid, cwTabBar, cwFilterBox, cwRaiseBar;
         static TMP_InputField cwSearch;
         static Image cwSearchClear;
         static TMP_Text cwTitle, cwHint, cwPageText;
         static Image cwBlankIcon;
         static GameObject cwCutBtn;
         static string cwUncut;
-        static int cwRank, cwOpenedFrame, cwKind = -1, cwElem = -1, cwPage, cwSel = -1;
-        static bool cwSuitableTab;
+        // 2.3.1: cwTab = Reiter (CutPick.TabSuitable, TabAll oder ein Typ), cwSelE/W/K = gewaehlte Chips (Element, Waffe, Art) als Bits
+        static int cwRank, cwOpenedFrame, cwTab = CutPick.TabAll, cwSelE, cwSelW, cwSelK, cwPage, cwSel = -1;
         static string[] cwWords;
         static readonly List<object> cwDefs = new List<object>();
         static readonly List<string> cwWhy = new List<string>(), cwHay = new List<string>(), cwLabel = new List<string>();
-        static readonly List<int> cwKinds = new List<int>(), cwElems = new List<int>();
+        static readonly List<int> cwType = new List<int>(), cwElems = new List<int>(), cwWeapons = new List<int>(), cwKindBits = new List<int>();
+        static readonly List<bool> cwMatch = new List<bool>(); // Treffer der Suche je Gem, einmal je Anzeige gerechnet
+        static readonly int[] cwTypeTotal = new int[CutPick.Types];
+        static int cwHasE, cwHasW, cwHasK; // Chips, die es im Angebot ueberhaupt gibt
         static readonly HashSet<int> cwSuitable = new HashSet<int>();
         static readonly List<string> cwSuitHeads = new List<string>();
         static readonly List<List<int>> cwSuitSections = new List<List<int>>();
@@ -144,7 +250,7 @@ namespace Senfdeckel.PoVGemLevels
         static void BindCutWindowConfig(ConfigFile cfg)
         {
             cfgCutWindow = cfg.Bind("10 - Cut window", "Compact cut window", true, new ConfigDescription(
-                "An: Schleiffenster mit Kategorien links, Suche, Element-Leiste und Seiten statt Scrollen (auch statt der SeneaL-Liste). " +
+                "An: Schleiffenster mit Typ-Reitern, Filter-Chips (Element, Waffe, Art), Suche und Seiten statt Scrollen (auch statt der SeneaL-Liste). " +
                 "Aus: PoVs Fenster bzw. die SeneaL-Liste. Nur fuer diesen Spieler."));
         }
 
@@ -215,6 +321,24 @@ namespace Senfdeckel.PoVGemLevels
             if (tState != null) { mCwAt = AccessTools.Method(tState, "At", new[] { typeof(string) }); mCwIsOpenCell = AccessTools.Method(tState, "IsOpen", new[] { typeof(string) }); }
             fCwCellId = tCell != null ? AccessTools.Field(tCell, "Id") : null;
             mCwOnItem = tGrants != null ? AccessTools.Method(tGrants, "OnItem", new[] { tGemDef, typeof(Player), typeof(ItemDrop.ItemData) }) : null;
+            // 2.3.1: Typ-Reiter und Chips aus PoVs eigenen Merkmalen; alles ausser der Rolle ist optional (fehlt etwas, fehlt nur der Chip)
+            Type tSubjects = AccessTools.TypeByName("PassiveTree.Subjects"), tWeapons = AccessTools.TypeByName("PassiveTree.Gems.GemWeapons");
+            Type tWiki = AccessTools.TypeByName("PassiveTree.Wiki");
+            tCwWeaponKind = AccessTools.TypeByName("PassiveTree.WeaponKind");
+            mCwIsCurse = AccessTools.PropertyGetter(tGemDef, "IsCurse");
+            fCwDefCurse = AccessTools.Field(tGemDef, "Curse");
+            fCwDefCastWith = AccessTools.Field(tGemDef, "CastWith");
+            mCwKinds = tGrants != null ? AccessTools.Method(tGrants, "Kinds", new[] { tGemDef }) : null;
+            mCwAnyWeapon = tSpells != null ? AccessTools.Method(tSpells, "AnyWeapon", new[] { tGemDef }) : null;
+            mCwOfKind = tSubjects != null && tCwWeaponKind != null ? AccessTools.Method(tSubjects, "OfKind", new[] { tCwWeaponKind }) : null;
+            mCwRequires = tWeapons != null ? AccessTools.Method(tWeapons, "RequiresWord", new[] { tGemDef }) : null;
+            mCwFold = tWiki != null ? AccessTools.Method(tWiki, "FoldSearch", new[] { typeof(string) }) : null;
+            if (mCwKinds != null && (!mCwKinds.IsStatic || !typeof(IEnumerable).IsAssignableFrom(mCwKinds.ReturnType))) mCwKinds = null;
+            if (mCwAnyWeapon != null && (!mCwAnyWeapon.IsStatic || mCwAnyWeapon.ReturnType != typeof(bool))) mCwAnyWeapon = null;
+            if (mCwOfKind != null && !mCwOfKind.IsStatic) mCwOfKind = null;
+            if (mCwRequires != null && (!mCwRequires.IsStatic || mCwRequires.ReturnType != typeof(string))) mCwRequires = null;
+            if (mCwFold != null && (!mCwFold.IsStatic || mCwFold.ReturnType != typeof(string))) mCwFold = null;
+            if (fCwDefCastWith != null && !fCwDefCastWith.FieldType.IsArray) fCwDefCastWith = null;
 
             MethodInfo mFill = AccessTools.Method(tCw, "Fill", new[] { typeof(string) }), mUpdate = AccessTools.Method(tCw, "Update", Type.EmptyTypes);
             MethodInfo mTyping = AccessTools.PropertyGetter(tCw, "Typing");
@@ -235,8 +359,8 @@ namespace Senfdeckel.PoVGemLevels
                 failed.Add("PoV-Schleiffenster passt nicht (" + string.Join(", ", miss.ToArray()) + "): PoV bzw. SeneaL wie bisher");
                 return "Schleiffenster AUS";
             }
-            cwCats = new object[CwKindNames.Length];
-            for (int i = 0; i < CwKindNames.Length; i++) cwCats[i] = CwCatByName(CwKindNames[i]);
+            cwCats = new object[CwTypeCats.Length];
+            for (int i = 0; i < CwTypeCats.Length; i++) cwCats[i] = CwTypeCats[i] != null ? CwCatByName(CwTypeCats[i]) : null;
             cwCatAll = CwCatByName("All");
             cwCatSuitable = CwCatByName("Suitable");
             int before = failed.Count;
@@ -251,7 +375,8 @@ namespace Senfdeckel.PoVGemLevels
             cwBound = failed.Count == before;
             string keys = cwBound ? "; " + BindCutKeys(harmony) : ""; // 2.0.9
             return "Schleiffenster " + (cwBound ? "an" : "AUS") + (CutWinOn ? "" : " (Config aus)") + (cwCatSuitable != null ? ", PoV mit Suitable" : "") +
-                   (mCwOnItem != null ? "" : ", Suitable ohne Techniken (PoV 7.0.2)") + keys;
+                   (mCwOnItem != null ? "" : ", Suitable ohne Techniken (PoV 7.0.2)") +
+                   (mCwKinds != null && mCwOfKind != null ? ", Waffen-Chips an" : ", ohne Waffen-Chips (PoV GemGrants.Kinds/Subjects.OfKind fehlt)") + keys;
         }
 
         static void Need(List<string> miss, string what, object o) { if (o == null) miss.Add(what); }
@@ -384,8 +509,8 @@ namespace Senfdeckel.PoVGemLevels
             if (wheel != 0f && pr != null && RectTransformUtility.RectangleContainsScreenPoint(pr, Input.mousePosition, null))
                 CwFlip(wheel < 0f ? 1 : -1);
             if (!ZInput.IsGamepadActive()) return;
-            if (ZInput.GetButtonDown("JoyTabLeft")) CwStepCat(-1);
-            else if (ZInput.GetButtonDown("JoyTabRight")) CwStepCat(1);
+            if (ZInput.GetButtonDown("JoyTabLeft")) CwStepTab(-1);
+            else if (ZInput.GetButtonDown("JoyTabRight")) CwStepTab(1);
             else if (ZInput.GetButtonDown("JoyLTrigger")) CwFlip(-1);
             else if (ZInput.GetButtonDown("JoyRTrigger")) CwFlip(1);
             else if (ZInput.GetButtonDown("JoyDPadRight")) CwStepSel(1);
@@ -423,8 +548,9 @@ namespace Senfdeckel.PoVGemLevels
             cwOpenedFrame = Time.frameCount;
             if (fresh)
             {
-                cwKind = -1; cwElem = -1; cwPage = 0; cwSel = -1; cwWords = null;
-                cwSuitableTab = cwSuitable.Count > 0;
+                cwSelE = cwSelW = cwSelK = 0; cwPage = 0; cwSel = -1; cwWords = null;
+                cwTab = cwSuitable.Count > 0 ? CutPick.TabSuitable : CutPick.TabAll;
+                log.LogInfo("Schleiffenster: " + CwSummary()); // 2.3.1: eine Zeile je Oeffnen (Beleg fuer Typen und Chips)
                 if (cwSearch != null) cwSearch.SetTextWithoutNotify("");
                 if (cwSearchClear != null) cwSearchClear.gameObject.SetActive(false);
             }
@@ -436,7 +562,10 @@ namespace Senfdeckel.PoVGemLevels
 
         static void CwCollect(object pov)
         {
-            cwDefs.Clear(); cwWhy.Clear(); cwHay.Clear(); cwLabel.Clear(); cwKinds.Clear(); cwElems.Clear();
+            cwDefs.Clear(); cwWhy.Clear(); cwHay.Clear(); cwLabel.Clear(); cwType.Clear(); cwElems.Clear(); cwWeapons.Clear(); cwKindBits.Clear();
+            Array.Clear(cwTypeTotal, 0, cwTypeTotal.Length);
+            cwHasE = cwHasW = cwHasK = 0;
+            CwBindSubjects();
             var cuts = fCwCuts.GetValue(pov) as IList;
             var seen = new HashSet<object>();
             if (cuts != null)
@@ -449,12 +578,16 @@ namespace Senfdeckel.PoVGemLevels
                     int level = (int)mCwLevelOfTier.Invoke(null, new object[] { def, cwRank });
                     cwDefs.Add(def);
                     cwWhy.Add(string.IsNullOrEmpty(why) ? null : why);
-                    cwHay.Add((mCwHayOf.Invoke(null, new object[] { def, level }) as string) ?? "");
-                    int kinds = 0;
-                    for (int k = 0; k < cwCats.Length; k++)
-                        if (cwCats[k] != null && (bool)mCwIn.Invoke(null, new object[] { def, cwCats[k] })) kinds |= 1 << k;
-                    cwKinds.Add(kinds);
-                    cwElems.Add(CutPick.ElemsOf(Convert.ToInt64(mCwShownTags.Invoke(null, new object[] { def }))));
+                    // 2.3.1: Typ und Chips aus PoVs Rolle, IsCurse, Tags (ShownTags) und Waffenarten
+                    long tags = Convert.ToInt64(mCwShownTags.Invoke(null, new object[] { def }));
+                    int role = Convert.ToInt32(fCwDefRole.GetValue(def));
+                    bool curse = CwIsCurse(def);
+                    int type = CutPick.TypeOf(role, curse, tags), elems = CutPick.ElemsOf(tags), kinds = CutPick.KindsOf(tags);
+                    int weapons = CwWeaponsOf(def, role, curse);
+                    cwType.Add(type); cwElems.Add(elems); cwWeapons.Add(weapons); cwKindBits.Add(kinds);
+                    cwTypeTotal[type]++;
+                    cwHasE |= elems; cwHasW |= weapons; cwHasK |= kinds;
+                    cwHay.Add(((mCwHayOf.Invoke(null, new object[] { def, level }) as string) ?? "") + CwFold(CutPick.Extra(type, elems, weapons, kinds, CwRequires(def))));
                     string hex = mCwHex.Invoke(null, new object[] { mCwColour.Invoke(null, new object[] { def }) }) as string;
                     cwLabel.Add("<color=" + hex + ">" + mCwName.Invoke(null, new object[] { def }) + "</color>" +
                                 (string.IsNullOrEmpty(why) ? "" : "\n<size=9><color=#ff8a6a>" + why + "</color></size>"));
@@ -536,11 +669,109 @@ namespace Senfdeckel.PoVGemLevels
             catch (Exception e) { Fail("Schleiffenster Suitable", e); cwSuitable.Clear(); cwSuitHeads.Clear(); cwSuitSections.Clear(); }
         }
 
-        static bool CwShown(int i)
+        // ---------------------------------------------------------------- 2.3.1: Typ, Chips, Suche
+        static bool CwIsCurse(object def)
         {
-            if (!CutPick.Pass(cwKinds[i], cwElems[i], cwKind, cwElem)) return false;
-            return cwWords == null || cwWords.Length == 0 || (bool)mCwMatches.Invoke(null, new object[] { cwHay[i], cwWords });
+            try
+            {
+                if (mCwIsCurse != null) return (bool)mCwIsCurse.Invoke(def, null);
+                return fCwDefCurse != null && fCwDefCurse.GetValue(def) != null; // PoV: IsCurse = Curse != null
+            }
+            catch (Exception) { return false; }
         }
+
+        // PoV Subject -> Waffen-Chip, ueber PoVs eigene Zuordnung Subjects.OfKind(WeaponKind) (wie GemGrants.Kinds sie liest)
+        static void CwBindSubjects()
+        {
+            if (cwSubjectBit != null) return;
+            cwSubjectBit = new Dictionary<int, int>();
+            if (mCwOfKind == null || tCwWeaponKind == null) return;
+            try
+            {
+                foreach (string name in Enum.GetNames(tCwWeaponKind))
+                {
+                    int bit = CutPick.WeaponBit(name);
+                    if (bit < 0) continue;
+                    int subject = Convert.ToInt32(mCwOfKind.Invoke(null, new[] { Enum.Parse(tCwWeaponKind, name) }));
+                    if (subject != 0) cwSubjectBit[subject] = bit;
+                }
+            }
+            catch (Exception e) { Fail("Schleiffenster Waffenarten", e); }
+        }
+
+        // Waffen eines Gems wie PoV sie kennt: GemGrants.Kinds (Grants, Chips, OnKinds: Techniken und gewaehrte Skills) und, fuer
+        // Spells von Hand, PoVs Regel aus SpellGems.MayCast: ein Stab, ausser der Spell geht mit jeder Waffe, dazu CastWith.
+        // Gems ohne Waffenbindung (Auren, Supports, Trigger, Spells fuer jede Waffe) tragen keinen Waffen-Chip.
+        static int CwWeaponsOf(object def, int role, bool curse)
+        {
+            int m = 0;
+            try
+            {
+                if (mCwKinds != null)
+                {
+                    var set = mCwKinds.Invoke(null, new[] { def }) as IEnumerable;
+                    if (set != null)
+                        foreach (object k in set) { int b = CutPick.WeaponBit(k.ToString()); if (b >= 0) m |= 1 << b; }
+                }
+            }
+            catch (Exception e) { WarnOnce("cw-kinds", "Schleiffenster: PoVs GemGrants.Kinds nicht lesbar (" + (e.InnerException ?? e).Message + "), Waffen-Chips unvollstaendig."); }
+            try // eigener Block: scheitert Kinds an einem Gem, behalten Spells trotzdem ihren Stab-Chip
+            {
+                if (role == RoleEffect && !curse && (fCwDefReplaces == null || Convert.ToInt32(fCwDefReplaces.GetValue(def)) == 0))
+                {
+                    bool any = mCwAnyWeapon != null && (bool)mCwAnyWeapon.Invoke(null, new[] { def });
+                    if (!any) m |= 1 << CutPick.WeaponStaves;
+                    var with = fCwDefCastWith != null ? fCwDefCastWith.GetValue(def) as Array : null;
+                    if (with != null && cwSubjectBit != null)
+                        foreach (object s in with) { int b; if (cwSubjectBit.TryGetValue(Convert.ToInt32(s), out b)) m |= 1 << b; }
+                }
+            }
+            catch (Exception e) { WarnOnce("cw-weapons", "Schleiffenster: Waffenarten eines Gems nicht lesbar (" + (e.InnerException ?? e).Message + "), Waffen-Chips unvollstaendig."); }
+            return m;
+        }
+
+        static string CwRequires(object def)
+        {
+            try { return mCwRequires != null ? mCwRequires.Invoke(null, new[] { def }) as string : null; }
+            catch (Exception) { return null; }
+        }
+
+        // wie PoV den Heuhaufen faltet (Wiki.FoldSearch: klein, ohne Akzente); PoVs Words faltet die Suchworte genauso
+        static string CwFold(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            try { if (mCwFold != null) return (mCwFold.Invoke(null, new object[] { s }) as string) ?? ""; }
+            catch (Exception) { }
+            return s.ToLowerInvariant();
+        }
+
+        static int CwBitCount(int m) { int n = 0; for (; m != 0; m &= m - 1) n++; return n; }
+
+        static string CwSummary()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(cwDefs.Count).Append(" Gems");
+            for (int t = 0; t < CutPick.Types; t++) if (cwTypeTotal[t] > 0) sb.Append(", ").Append(CutPick.TypeWords[t]).Append(' ').Append(cwTypeTotal[t]);
+            sb.Append("; Suitable ").Append(cwSuitable.Count).Append("; Chips: Element ").Append(CwBitCount(cwHasE)).Append(", Waffe ").Append(CwBitCount(cwHasW))
+              .Append(", Art ").Append(CwBitCount(cwHasK));
+            return sb.ToString();
+        }
+
+        static void CwMatchWords()
+        {
+            cwMatch.Clear();
+            bool none = cwWords == null || cwWords.Length == 0;
+            for (int i = 0; i < cwDefs.Count; i++) cwMatch.Add(none || (bool)mCwMatches.Invoke(null, new object[] { cwHay[i], cwWords }));
+        }
+
+        static bool CwHit(int i, int tab, int selE, int selW, int selK)
+        {
+            if (tab == CutPick.TabSuitable && !cwSuitable.Contains(i)) return false;
+            if (!CutPick.Pass(cwType[i], cwElems[i], cwWeapons[i], cwKindBits[i], tab, selE, selW, selK)) return false;
+            return i >= cwMatch.Count || cwMatch[i];
+        }
+
+        static bool CwShown(int i) { return CwHit(i, cwTab, cwSelE, cwSelW, cwSelK); }
 
         // ---------------------------------------------------------------- Aufbau (einmal je Fenster)
         static RectTransform CwRect(string name, Transform parent, float x, float y, float w, float h)
@@ -653,7 +884,7 @@ namespace Senfdeckel.PoVGemLevels
             cwBlankIcon = icon;
             cwTitle = CwText(t, "", 60f, 10f, CwW - 120f, 36f, 22f, TextAlignmentOptions.Center, 0);
 
-            var args = new object[] { t, new Vector2(16f, -54f), new Vector2(CwW - 32f, 30f), CwL("gem.cut.search", "Search gems: name, tag, text"),
+            var args = new object[] { t, new Vector2(16f, -54f), new Vector2(CwW - 32f, 30f), CwL("gem.cutwin.search", "Search gems: name, type, tag, weapon, text"),
                                       (Action<string>)CwTyped, null, (Func<GameObject, TMP_InputField>)CwMakeInput };
             cwSearch = mCwSearchField.Invoke(null, args) as TMP_InputField;
             cwSearchClear = args[5] as Image;
@@ -666,11 +897,12 @@ namespace Senfdeckel.PoVGemLevels
                 else if (mCwGameLook != null && gui != null) { try { mCwGameLook.Invoke(null, new object[] { gui, cwSearch }); } catch (Exception) { } }
             }
 
-            var catBox = CwRect("Categories", t, 16f, 96f, 210f, 496f);
-            CwBox(gui, catBox);
-            cwCats0 = catBox;
-            cwElemBar = CwRect("Elements", t, CwGridX, 96f, CwGridW, 28f);
-            var gridBox = CwRect("Grid", t, CwGridX, CwGridY, CwGridW, 462f);
+            // 2.3.1: Typ-Reiter ueber die ganze Breite, darunter links die Filter-Chips, rechts das Raster (Fenstergroesse unveraendert)
+            cwTabBar = CwRect("Tabs", t, 16f, 94f, CwW - 32f, 30f);
+            var filterBox = CwRect("Filters", t, 16f, CwGridY, 210f, CwSideH);
+            CwBox(gui, filterBox);
+            cwFilterBox = filterBox;
+            var gridBox = CwRect("Grid", t, CwGridX, CwGridY, CwGridW, CwSideH);
             CwBox(gui, gridBox);
             cwGrid = gridBox;
             cwRaiseBar = CwRect("Raise", t, 16f, 600f, CwW - 32f, 42f);
@@ -709,15 +941,25 @@ namespace Senfdeckel.PoVGemLevels
             {
                 cwWords = mCwWords.Invoke(null, new object[] { raw ?? "" }) as string[];
                 if (cwSearchClear != null) cwSearchClear.gameObject.SetActive(!string.IsNullOrEmpty(raw));
-                if (!string.IsNullOrEmpty(raw) && cwSuitableTab) cwSuitableTab = false; // Suche gilt fuer alle
+                if (!string.IsNullOrEmpty(raw) && cwTab == CutPick.TabSuitable) cwTab = CutPick.TabAll; // Suche gilt fuer alle
                 cwPage = 0;
                 CwRefresh();
             }
             catch (Exception e) { Fail("Schleiffenster-Suche", e); }
         }
 
-        static void CwPickCat(int kind, bool suitable) { cwKind = kind; cwSuitableTab = suitable; cwPage = 0; CwRefresh(); }
-        static void CwPickElem(int elem) { cwElem = elem; cwPage = 0; CwRefresh(); }
+        static void CwPickTab(int tab) { cwTab = tab; cwPage = 0; CwRefresh(); }
+
+        // group: 0 Element, 1 Waffe, 2 Art; ein Klick schaltet den Chip an oder aus
+        static void CwToggleChip(int group, int bit)
+        {
+            int b = 1 << bit;
+            if (group == 0) cwSelE ^= b; else if (group == 1) cwSelW ^= b; else cwSelK ^= b;
+            cwPage = 0;
+            CwRefresh();
+        }
+
+        static void CwClearChips() { cwSelE = cwSelW = cwSelK = 0; cwPage = 0; CwRefresh(); }
 
         static void CwFlip(int d)
         {
@@ -728,15 +970,11 @@ namespace Senfdeckel.PoVGemLevels
             CwDrawPage();
         }
 
-        static void CwStepCat(int d)
+        static void CwStepTab(int d)
         {
-            var order = new List<int>();
-            if (cwSuitable.Count > 0) order.Add(-2);
-            order.Add(-1);
-            for (int k = 0; k < cwCats.Length; k++) if (CwCount(k, cwElem, false) > 0) order.Add(k);
-            int cur = order.IndexOf(cwSuitableTab ? -2 : cwKind);
-            int next = order[(Mathf.Max(0, cur) + d + order.Count) % order.Count];
-            if (next == -2) CwPickCat(-1, true); else CwPickCat(next, false);
+            var order = CutPick.TabOrder(cwSuitable.Count > 0, cwTypeTotal);
+            int cur = order.IndexOf(cwTab);
+            CwPickTab(order[(Mathf.Max(0, cur) + d + order.Count) % order.Count]);
         }
 
         static List<int> CwPageTiles()
@@ -756,53 +994,34 @@ namespace Senfdeckel.PoVGemLevels
             CwSelect(tiles[pos], false);
         }
 
-        static int CwCount(int kind, int elem, bool suitableOnly)
+        // Treffer, wenn dieser Reiter und diese Chips gewaehlt waeren (mit der laufenden Suche)
+        static int CwCount(int tab, int selE, int selW, int selK)
         {
             int n = 0;
-            for (int i = 0; i < cwDefs.Count; i++)
-            {
-                if (suitableOnly && !cwSuitable.Contains(i)) continue;
-                if (!CutPick.Pass(cwKinds[i], cwElems[i], kind, elem)) continue;
-                if (cwWords != null && cwWords.Length > 0 && !(bool)mCwMatches.Invoke(null, new object[] { cwHay[i], cwWords })) continue;
-                n++;
-            }
+            for (int i = 0; i < cwDefs.Count; i++) if (CwHit(i, tab, selE, selW, selK)) n++;
             return n;
         }
 
         static void CwClear(Transform t) { for (int i = t.childCount - 1; i >= 0; i--) { var c = t.GetChild(i); if (c.name.StartsWith("PGE_")) UnityEngine.Object.Destroy(c.gameObject); } }
 
-        static readonly Color CwRowOn = new Color(0.74f, 0.47f, 0.13f, 0.95f), CwRowOff = new Color(0f, 0f, 0f, 0f), CwChipOff = new Color(0.16f, 0.12f, 0.08f, 0.85f);
+        static readonly Color CwRowOn = new Color(0.74f, 0.47f, 0.13f, 0.95f), CwChipOff = new Color(0.16f, 0.12f, 0.08f, 0.85f);
 
         static void CwRefresh()
         {
             if (cwPanel == null) return;
-            // Kategorien links (leere weg, wie PoV)
-            CwClear(cwCats0);
-            float y = 8f;
-            int suit = CwCount(-1, cwElem, true);
-            if (cwSuitable.Count > 0) { CwCatRow(CwCatLabel(cwCatSuitable, "gem.cutwin.suitable", "Suitable"), suit, cwSuitableTab, y, -1, true); y += 34f; }
-            CwCatRow(CwCatLabel(cwCatAll, "gem.cutwin.all", "All"), CwCount(-1, cwElem, false), !cwSuitableTab && cwKind < 0, y, -1, false); y += 34f;
-            for (int k = 0; k < cwCats.Length; k++)
-            {
-                int n = CwCount(k, cwElem, false);
-                if (n == 0 && cwKind != k) continue;
-                CwCatRow(CwCatLabel(cwCats[k], null, CwKindNames[k]), n, !cwSuitableTab && cwKind == k, y, k, false);
-                y += 34f;
-            }
-            // Element-Leiste
-            CwClear(cwElemBar);
-            float x = 0f, cw = CwGridW / (CutPick.ElemTags.Length + 1);
-            CwChip(CwL("gem.cutwin.anyelem", "Any element"), cwElem < 0, true, x, cw, -1); x += cw;
-            for (int e = 0; e < CutPick.ElemTags.Length; e++)
-            {
-                int n = cwSuitableTab ? CwCount(-1, e, true) : CwCount(cwKind, e, false);
-                CwChip(CwElemName(e) + "  " + n, cwElem == e, n > 0 || cwElem == e, x, cw, e);
-                x += cw;
-            }
+            CwMatchWords();
+            // 2.3.1: Typ-Reiter mit Trefferzahl (Reiter ohne Gems im Angebot fehlen; die Zahl gilt mit Suche und Chips)
+            var tabs = CutPick.TabOrder(cwSuitable.Count > 0, cwTypeTotal);
+            if (!tabs.Contains(cwTab)) cwTab = CutPick.TabAll;
+            CwClear(cwTabBar);
+            float tw = (CwW - 32f) / tabs.Count;
+            for (int i = 0; i < tabs.Count; i++)
+                CwTabBtn(CwTabLabel(tabs[i]), CwCount(tabs[i], cwSelE, cwSelW, cwSelK), cwTab == tabs[i], i * tw, tw, tabs[i]);
+            CwDrawFilters();
             // Seiten
             cwPageHeads = new List<string>();
             cwPageSections = new List<List<int>>();
-            if (cwSuitableTab)
+            if (cwTab == CutPick.TabSuitable)
             {
                 for (int s = 0; s < cwSuitSections.Count; s++)
                 {
@@ -821,6 +1040,8 @@ namespace Senfdeckel.PoVGemLevels
             }
             cwPages = CutPick.Paginate(cwPageHeads, cwPageSections, CutPick.PageH);
             cwPage = Mathf.Clamp(cwPage, 0, cwPages.Count - 1);
+            // 2.3.1: ein Gem, den Reiter, Chips oder Suche gerade ausblenden, bleibt nicht gewaehlt (Cut und Gamepad-A schliffen ihn sonst unsichtbar)
+            if (cwSel >= 0 && (cwSel >= cwDefs.Count || !CwShown(cwSel))) cwSel = -1;
             CwDrawRaise();
             CwDrawPage();
         }
@@ -831,32 +1052,115 @@ namespace Senfdeckel.PoVGemLevels
             return id != null ? CwL(id, en) : en;
         }
 
-        static string CwElemName(int e)
+        // PoVs Wort fuer einen Tag (uebersetzt), sonst das englische
+        static string CwTagName(long tag, string en)
         {
             if (mCwTagWords != null && tCwTag != null)
             {
-                try { var s = mCwTagWords.Invoke(null, new[] { Enum.ToObject(tCwTag, CutPick.ElemTags[e]) }) as string; if (!string.IsNullOrEmpty(s)) return s; }
+                try { var s = mCwTagWords.Invoke(null, new[] { Enum.ToObject(tCwTag, tag) }) as string; if (!string.IsNullOrEmpty(s)) return s; }
                 catch (Exception) { }
             }
-            return CutPick.ElemWords[e];
+            return en;
         }
 
-        static void CwCatRow(string label, int count, bool on, float y, int kind, bool suitable)
+        static string CwTabKey(int tab) { return tab == CutPick.TabSuitable ? "Suitable" : tab == CutPick.TabAll ? "All" : CutPick.TypeWords[tab]; }
+
+        static string CwTabLabel(int tab)
         {
-            int k = kind; bool s = suitable;
-            var row = CwFlat(cwCats0, "PGE_Cat", 6f, y, 198f, 30f, on ? CwRowOn : CwRowOff, delegate { CwPickCat(k, s); });
-            CwText(row.transform, label, 10f, 0f, 140f, 30f, 16f, TextAlignmentOptions.MidlineLeft, 1);
-            var c = CwText(row.transform, count.ToString(), 140f, 0f, 50f, 30f, 13f, TextAlignmentOptions.MidlineRight, 2);
-            if (c != null && !cwThemed) c.color = new Color(0.85f, 0.78f, 0.62f, 0.8f);
-            CwSkinFlat(row, on ? CutSkin.El.RowOn : CutSkin.El.Row, true); // 2.0.8
+            if (tab == CutPick.TabSuitable) return CwCatLabel(cwCatSuitable, "gem.cutwin.suitable", "Suitable");
+            if (tab == CutPick.TabAll) return CwCatLabel(cwCatAll, "gem.cutwin.all", "All");
+            if (tab == CutPick.TMinion) return CwTagName(CutPick.TagMinion, CutPick.TypeWords[tab]);
+            if (tab == CutPick.TOther) return CwL("gem.cutwin.other", "Other");
+            return CwCatLabel(cwCats[tab], null, CutPick.TypeWords[tab]);
         }
 
-        static void CwChip(string label, bool on, bool usable, float x, float w, int elem)
+        static void CwOneLine(TMP_Text t, float min, float max)
         {
-            int e = elem;
-            var chip = CwFlat(cwElemBar, "PGE_Elem", x + 2f, 0f, w - 4f, 28f, on ? CwRowOn : CwChipOff, usable ? (Action)delegate { CwPickElem(e); } : null);
-            var t = CwText(chip.transform, label, 2f, 0f, w - 8f, 28f, 13f, TextAlignmentOptions.Center, 1);
-            CwSkinFlat(chip, on ? CutSkin.El.ChipOn : CutSkin.El.Chip, usable); // 2.0.8
+            if (t == null) return;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = min; t.fontSizeMax = max;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        static void CwTabBtn(string label, int count, bool on, float x, float w, int tab)
+        {
+            int tb = tab;
+            var b = CwFlat(cwTabBar, "PGE_Tab_" + CwTabKey(tab), x + 2f, 0f, w - 4f, 30f, on ? CwRowOn : CwChipOff, delegate { CwPickTab(tb); });
+            var t = CwText(b.transform, "<nobr>" + label + "  <size=80%>" + count + "</size></nobr>", 4f, 0f, w - 12f, 30f, 15f, TextAlignmentOptions.Center, 1);
+            CwOneLine(t, 10f, 15f);
+            CwSkinFlat(b, on ? CutSkin.El.ChipOn : CutSkin.El.Chip, true);
+            if (t != null && count == 0 && !on) t.alpha = 0.45f;
+        }
+
+        // Filter-Spalte links: Trefferzahl, "Clear filters", dann die Chips in drei Gruppen (nur Chips, die es im Angebot gibt).
+        // Die Zahl an einem Chip sind die Treffer, wenn er dazukommt; ein Chip ohne Treffer ist blass und nicht klickbar.
+        static void CwDrawFilters()
+        {
+            CwClear(cwFilterBox);
+            int hits = CwCount(cwTab, cwSelE, cwSelW, cwSelK);
+            bool any = (cwSelE | cwSelW | cwSelK) != 0;
+            var ht = CwText(cwFilterBox, string.Format(CwL("gem.cutwin.hits", "{0} of {1} gems"), hits, cwDefs.Count), 8f, 4f, 194f, 22f, 14f, TextAlignmentOptions.MidlineLeft, 1);
+            if (ht != null) ht.gameObject.name = "PGE_Hits";
+            var clear = CwBtn(cwFilterBox, CwL("gem.cutwin.clear", "Clear filters"), 6f, 28f, 198f, 26f, delegate { CwClearChips(); });
+            if (clear != null)
+            {
+                clear.name = "PGE_ClearFilters";
+                var cb = clear.GetComponent<Button>();
+                if (cb != null) cb.interactable = any;
+                CwOneLine(clear.GetComponentInChildren<TMP_Text>(true), 10f, 14f);
+            }
+            int[] has = { cwHasE, cwHasW, cwHasK }, sel = { cwSelE, cwSelW, cwSelK };
+            int[] sizes = { CutPick.ElemTags.Length, CutPick.WeaponWords.Length, CutPick.KindTags.Length };
+            int rows = 0, heads = 0;
+            for (int g = 0; g < 3; g++)
+            {
+                int n = 0;
+                for (int b = 0; b < sizes[g]; b++) if ((has[g] & (1 << b)) != 0) n++;
+                if (n > 0) { heads++; rows += (n + 1) / 2; }
+            }
+            const float top = 60f, headH = 20f;
+            float rowH = CutPick.ChipRowH(rows, heads, CwSideH - top - 4f, headH, 26f), y = top;
+            for (int g = 0; g < 3; g++)
+            {
+                if (has[g] == 0) continue;
+                string head = g == 0 ? CwL("gem.cutwin.group.element", "Element") : g == 1 ? CwL("gem.cutwin.group.weapon", "Weapon") : CwL("gem.cutwin.group.kind", "Kind");
+                var hd = CwText(cwFilterBox, head, 8f, y, 194f, headH, 12f, TextAlignmentOptions.BottomLeft, 2);
+                if (hd != null) hd.gameObject.name = "PGE_Group";
+                y += headH;
+                int col = 0;
+                for (int b = 0; b < sizes[g]; b++)
+                {
+                    int bit = 1 << b;
+                    if ((has[g] & bit) == 0) continue;
+                    bool on = (sel[g] & bit) != 0;
+                    int n = on ? hits : CwCount(cwTab, cwSelE | (g == 0 ? bit : 0), cwSelW | (g == 1 ? bit : 0), cwSelK | (g == 2 ? bit : 0));
+                    CwChip(g, b, CwChipLabel(g, b), n, on, 6f + col * 100f, y, 98f, rowH - 2f);
+                    if (++col == 2) { col = 0; y += rowH; }
+                }
+                if (col != 0) y += rowH;
+            }
+        }
+
+        static string CwChipKey(int group, int bit)
+        {
+            return group == 0 ? "E_" + CutPick.ElemWords[bit] : group == 1 ? "W_" + CutPick.WeaponWords[bit] : "K_" + CutPick.KindWords[bit];
+        }
+
+        static string CwChipLabel(int group, int bit)
+        {
+            if (group == 0) return CwTagName(CutPick.ElemTags[bit], CutPick.ElemWords[bit]);
+            if (group == 2) return CwTagName(CutPick.KindTags[bit], CutPick.KindWords[bit]);
+            return CwL("gem.cutwin.weapon." + CutPick.WeaponWords[bit].ToLowerInvariant(), CutPick.WeaponWords[bit]);
+        }
+
+        static void CwChip(int group, int bit, string label, int count, bool on, float x, float y, float w, float h)
+        {
+            int g = group, b = bit;
+            bool usable = on || count > 0;
+            var chip = CwFlat(cwFilterBox, "PGE_Chip_" + CwChipKey(group, bit), x, y, w, h, on ? CwRowOn : CwChipOff, usable ? (Action)delegate { CwToggleChip(g, b); } : null);
+            var t = CwText(chip.transform, "<nobr>" + label + "  <size=80%>" + count + "</size></nobr>", 3f, 0f, w - 6f, h, 12f, TextAlignmentOptions.Center, 1);
+            CwOneLine(t, 8f, 12f);
+            CwSkinFlat(chip, on ? CutSkin.El.RowOn : CutSkin.El.Row, usable);
             if (t != null && !usable) t.alpha = 0.4f;
         }
 

@@ -44,6 +44,9 @@ namespace Senfdeckel.PoVGemLevels
                 AnimSpeed = animSpeed; Glyph = glyph; Text = text; Flavor = flavor;
             }
             public TechSpec N(string param, float value, bool pct) { Params.Add(param); Values.Add(value); Pcts.Add(pct); return this; }
+            // 2.3 Stufe C (additiv): Platz der Technik (PoV ActionSlot), Standard wie bisher der Alternativangriff
+            public int Slot = SlotAlt;
+            public TechSpec S(int slot) { Slot = slot; return this; }
         }
 
         // Tags: Damage 1, Hit 2, Area 4, Knockback 256, Lightning 1024, Physical 8192, Attack 1048576, Strike 134217728.
@@ -53,15 +56,77 @@ namespace Senfdeckel.PoVGemLevels
             new TechSpec(MjolnirId, "Mjölnir", "Clubs", 1 | 2 | 4 | 1024 | 1048576 | 134217728, new[] { SubClubs, SubAltAttack }, 1.1f,
                          "mace_secondary", 1f, "v2:shock",
                          "Your alternative attack with a club becomes Mjölnir's blow. It calls lightning onto the enemy it hits: {bolt} " +
-                         "of the blow's damage as lightning damage. The lightning leaps on to up to {chains} more enemies within {range} m.",
+                         "of the blow's damage as lightning damage, raised once more by your damage bonuses. The lightning leaps on to up to {chains} more enemies within {range} m.",
                          "Thrown or swung, it always finds its way home.")
                 .N("bolt", 0.4f, true).N("chains", 2f, false).N("range", 6f, false),
-            new TechSpec(IronfistId, "Björn's Ironfist", "Fists", 1 | 2 | 256 | 8192 | 1048576 | 134217728, new[] { SubFists, SubAltAttack }, 1.6f,
+            // 2.3.0: Tag Melee (34359738368) wie PoVs eigene Faust-Technik Final Palm (GemCatalog.MeleeSkills). Ohne es passt unter PoV 7.2
+            // kein Nahkampf-Support (Ancestor's Strike, Combo Culmination, Splintering Blow). Mjoelnir bleibt ohne: mit Tag Area zaehlt
+            // sein Schlag bei PoV nicht als Nahkampftreffer (HitKinds.IsMeleeAttackHit), die Supports passten und taeten nichts.
+            new TechSpec(IronfistId, "Björn's Ironfist", "Fists", 1 | 2 | 256 | 8192 | 1048576 | 134217728 | TagMelee, new[] { SubFists, SubAltAttack }, 1.6f,
                          "unarmed_attack1", 0.8f, "v2:fists",
                          "Your alternative attack with fists becomes a slow, crushing blow. Enemies other than bosses stagger and are " +
                          "thrown back. An enemy that is already staggering takes {crush} more damage from it.",
                          "Björn never needed an axe to open a door.")
                 .N("crush", 0.5f, true).N("push", 30f, false),
+            // >>> 2.3 Stufe B: TechSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe B
+            // >>> 2.3 Stufe C: TechSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // Platz Angriff (S(SlotAttack)): der Angriff der Waffe bleibt (Kopie des eigenen Erstangriffs), die Wirkung haengt am Treffer.
+            // Tag Melee nur ohne Area (sonst zaehlen die Hiebe bei PoV nicht als Nahkampftreffer): Surtr's Strike deshalb ohne Area.
+            new TechSpec(ThunderId, "Thunder Shaft", "Bows", 1 | 2 | TagProjectile | TagLightning | TagAttack, new[] { SubBows, SubPrimary }, 0.9f,
+                         "", 1f, "v2:shock",
+                         "Your bow attack stays as it is. When a shot from it hits an enemy, lightning leaps from it to up to {targets} other " +
+                         "enemies within {radius} m, each for {share} of the shot as lightning damage.",
+                         "The string hums, and the sky answers.")
+                .S(SlotAttack).N("targets", 3f, false).N("share", 0.5f, true).N("radius", 6f, false),
+            new TechSpec(HraesId, "Hraesvelg's Arrow", "Bows", 1 | 2 | TagArea | TagProjectile | TagEthereal | TagAttack, new[] { SubBows, SubAltAttack }, 0.8f,
+                         "bow_fire", 1f, "v2:bow",
+                         "Your alternative attack with a bow looses an arrow at once, without drawing. Where it lands it bursts into {count} " +
+                         "ethereal arrows that fly outward in a circle, each for {share} of the shot.",
+                         "Where the corpse-eater beats his wings, the wind is full of feathers.")
+                .N("count", 6f, false).N("share", 0.4f, true),
+            new TechSpec(GungnirId, "Gungnir's Flight", "Spears", 1 | 2 | TagArea | TagProjectile | TagLightning | TagEthereal | TagAttack,
+                         new[] { SubSpears, SubAltAttack }, 1f, "", 1f, "v2:throwing",
+                         "Your alternative attack with a spear throws an ethereal copy of it; the spear stays in your hand. Where the copy " +
+                         "strikes, lightning hits up to {targets} enemies within {radius} m, each for {share} of the spear's base damage as lightning damage.",
+                         "It never misses, and it never stays away.")
+                .N("targets", 4f, false).N("radius", 8f, false).N("share", 0.6f, true),
+            new TechSpec(FylgjaId, "Fylgja Blade", "Swords", 1 | 2 | TagProjectile | TagPhysical | TagEthereal | TagAttack, new[] { SubSwords, SubAltAttack }, 0.7f,
+                         "throw_bomb", 1f, "v2:throwing",
+                         "Your alternative attack with a sword throws an ethereal copy of it {range} m ahead; the sword stays in your hand. " +
+                         "The copy hits every enemy in its path, slows down, then returns to you and hits them once more.",
+                         "Your fylgja walks ahead of you, and she is armed.")
+                .N("range", 14f, false),
+            new TechSpec(RimeEdgeId, "Rime Edge", "Swords, Knives", 1 | 2 | TagProjectile | TagCold | TagMelee | TagAttack, new[] { SubSwords, SubKnives, SubPrimary }, 1f,
+                         "", 1f, "v2:cold",
+                         "Your attacks with swords and knives stay as they are. Each blow that hits also sends {count} ice splinters onward. " +
+                         "They pierce and hit other enemies within {range} m for {share} of the blow as frost damage.",
+                         "The edge is gone before the cold is.")
+                .S(SlotAttack).N("count", 3f, false).N("share", 0.35f, true).N("range", 12f, false),
+            new TechSpec(SurtrId, "Surtr's Strike", "One-handed swords, axes and clubs", 1 | 2 | TagProjectile | TagFire | TagMelee | TagAttack,
+                         new[] { SubSwords, SubAxes, SubClubs, SubOneHanded, SubPrimary }, 1f, "", 1f, "v2:fire",
+                         "Your attacks with one-handed swords, axes and clubs stay as they are. Each blow that hits also hurls {count} balls " +
+                         "of magma that land within {radius} m around the target. Each one burns enemies within {size} m for {share} of the " +
+                         "blow as fire damage.",
+                         "He swings once. The world burns for it.")
+                .S(SlotAttack).N("count", 3f, false).N("share", 0.3f, true).N("radius", 5f, false).N("size", 1.5f, false),
+            new TechSpec(HrimId, "Hrimthurs Maul", "Clubs", 1 | 2 | TagCold | TagMelee | TagStrike | TagAttack, new[] { SubClubs, SubPrimary }, 1f,
+                         "", 1f, "v2:cold",
+                         "Your attacks with clubs stay as they are, but {conv} of their physical damage is dealt as frost damage instead, " +
+                         "which builds up chill. The last blow of a combo makes an enemy that is already frozen shatter for {share} of the " +
+                         "blow as extra frost damage.",
+                         "The frost giants do not knock twice.")
+                .S(SlotAttack).N("conv", 0.4f, true).N("share", 0.8f, true),
+            new TechSpec(JokullId, "Jökull's Fall", "Sledges and two-handed clubs", 1 | 2 | TagArea | TagCold | TagSlam | TagAttack,
+                         new[] { SubClubs, SubTwoHanded, SubAltAttack }, 1f, "swing_sledge", 1f, "v2:slam",
+                         "Your alternative attack with a sledgehammer or two-handed club is a heavy slam in up to {stages} stages. It hits " +
+                         "everything within {radius} m and deals the weapon's damage as frost. Press again within {delay} s to strike " +
+                         "again: each further stage reaches {grow} m wider and deals {fall} less of the weapon's damage.",
+                         "A glacier falls slowly. Then all at once.")
+                .N("stages", 3f, false).N("radius", 3f, false).N("delay", 1f, false).N("grow", 1f, false).N("fall", 0.2f, true),
+            // <<< 2.3 Stufe C
+            // >>> 2.3 Stufe D: TechSpec (nur zwischen diesen zwei Zeilen einfuegen)
+            // <<< 2.3 Stufe D
         };
 
         // Zustand
@@ -105,6 +170,10 @@ namespace Senfdeckel.PoVGemLevels
         // Astrid's Lead: Valheims Character.ApplyPushback(dir, f) setzt |m_pushForce| = f * Clamp01(1 + Ausruestung) / Masse * 2,5;
         // AddPushbackForce haelt dabei 20 m/s in Stossrichtung, UpdatePushback baut |m_pushForce| mit 100 je s ab.
         // Weg = 20 * |m_pushForce| / 100 = 0,2 * |m_pushForce|  ->  f = Weg * 5 * Masse / (2,5 * Clamp01(1 + Ausruestung)).
+        // 2.2.5: Staerke von m_pushForce fuer einen Weg (Weg = 0,2 x |m_pushForce|, siehe oben), ohne Masse und Ausruestung:
+        // der Stoss wird direkt gesetzt und ist fuer jeden Charakter so weit wie im Tooltip.
+        internal static float DashForce(float metres) { return Mathf.Max(0f, metres) * 5f; }
+
         internal static float DashPush(float metres, float mass, float equipMod)
         {
             float k = Mathf.Max(0.05f, Mathf.Clamp01(1f + equipMod));
@@ -156,7 +225,7 @@ namespace Senfdeckel.PoVGemLevels
                     {
                         Array chips = Array.CreateInstance(tSubject, t.Chips.Length);
                         for (int i = 0; i < t.Chips.Length; i++) chips.SetValue(Enum.ToObject(tSubject, t.Chips[i]), i);
-                        d = mHandGem.Invoke(null, new object[] { t.Id, t.Name, Enum.ToObject(tSlot, SlotAlt), t.Weapons, Enum.ToObject(tTag, t.Tags),
+                        d = mHandGem.Invoke(null, new object[] { t.Id, t.Name, Enum.ToObject(tSlot, t.Slot), t.Weapons, Enum.ToObject(tTag, t.Tags), // 2.3 Stufe C: t.Slot statt fest SlotAlt
                                                                  chips, t.Glyph, t.Text, t.WeaponDamage, Array.CreateInstance(tModT, 0) });
                         for (int i = 0; i < t.Params.Count; i++) mDefNum.Invoke(d, new object[] { t.Params[i], t.Values[i], t.Pcts[i] });
                         if (fDefFlavor != null) fDefFlavor.SetValue(d, t.Flavor);
@@ -212,9 +281,17 @@ namespace Senfdeckel.PoVGemLevels
                         TechSpec spec = t;
                         Func<ItemDrop.ItemData, bool> weapon = spec.Id == IronfistId ? (Func<ItemDrop.ItemData, bool>)TechFists : TechClubs;
                         Func<ItemDrop.ItemData, Attack, Attack> make = delegate (ItemDrop.ItemData it, Attack own) { return TechMake(spec, own); };
+                        bool primary = false;
+                        // 2.3 Stufe C (additiv): die acht Techniken aus Gems23C.cs bringen Waffenregel, Angriff und Platz selbst mit
+                        if (IsTechC(spec.Id))
+                        {
+                            weapon = delegate (ItemDrop.ItemData it) { return TechWeaponC(spec.Id, it); };
+                            make = delegate (ItemDrop.ItemData it, Attack own) { return TechMakeC(spec, it, own); };
+                            primary = spec.Slot == SlotAttack;
+                        }
                         Try(failed, "Provider " + spec.Id, delegate
                         {
-                            object prov = mHandTech.Invoke(null, new object[] { spec.Id, false, weapon, make });
+                            object prov = mHandTech.Invoke(null, new object[] { spec.Id, primary, weapon, make });
                             if (fProvAnimSpeed != null && spec.AnimSpeed > 0f && spec.AnimSpeed != 1f)
                             {
                                 float s = spec.AnimSpeed;
@@ -326,6 +403,7 @@ namespace Senfdeckel.PoVGemLevels
                 object prov;
                 TechSpec t = TechOfAttack(a, out prov);
                 if (t == null) return;
+                if (t.Id != MjolnirId && t.Id != IronfistId) return; // 2.3 Stufe C (additiv): andere Techniken haben eigene Treffer-Hooks, hier nur die zwei aus 2.2
                 object def;
                 if (!techDefById.TryGetValue(t.Id, out def)) return;
                 ItemDrop.ItemData w = me.GetCurrentWeapon();
@@ -531,7 +609,7 @@ namespace Senfdeckel.PoVGemLevels
             float secs = Mathf.Clamp(P(def, "duration"), 1f, 10f);
             G22Rt.freya = new HealState
             {
-                Until = Time.time + secs, Next = Time.time, Share = FxNow(def, "heal", rank, mods, e, null), Seconds = secs,
+                Until = Time.time + secs, Next = Time.time, Share = FxHealSent(def, rank, mods, e), Seconds = secs,
                 Radius = Radius(e, P(def, "radius")), Me = me, Rank = rank
             };
             int cleansed = 0;
@@ -583,8 +661,12 @@ namespace Senfdeckel.PoVGemLevels
             Vector3 dir = me.GetLookDir();
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) dir = me.transform.forward;
-            float push = DashPush(metres, mass, equip);
-            me.ApplyPushback(dir.normalized, push);
+            // 2.2.5: Stoss direkt in Character.m_pushForce statt ueber Character.ApplyPushback. PoVs Prefix KnockbackTaken.Push (und
+            // JotunHeir.Rooted) mindert dort die Kraft am eigenen Spieler um seine Rueckstoss-Minderung (Stat KnockbackTakenPct);
+            // der Stoss war dann kuerzer als im Tooltip (Spieltest-Charakter 06.12.: 2,1 statt 5 m, bei 100 % gar keiner).
+            float force = DashForce(metres), push = 0f;
+            bool direct = SetPush(me, dir.normalized, force);
+            if (!direct) { push = DashPush(metres, mass, equip); me.ApplyPushback(dir.normalized, push); } // Feld fehlt: wie bis 2.2.4
             Wave(90, me.transform.position, 1f, false); // DashStart
             float v = FxNow(def, "speed", rank, mods, e, null);
             float r = Radius(e, P(def, "radius"));
@@ -600,9 +682,27 @@ namespace Senfdeckel.PoVGemLevels
                 foreach (Player p in players) if (p != null && !ReferenceEquals(p, me)) allies++;
             }
             OwnStatus(def, dur);
-            GemDiag("Astrid's Lead", rank, "Zauber ueber Trigger", 0, 0f, EffectCost(e) + ", Stoss " + metres.ToString("0.#") + " m (Kraft " +
-                    push.ToString("0.#") + ", Masse " + mass.ToString("0.##") + ", Ausruestung " + equip.ToString("0.##") + "), Tempo +" + Pct(v) +
-                    " fuer " + dur.ToString("0.#") + " s, Verbuendete im Radius " + allies);
+            GemDiag("Astrid's Lead", rank, "Zauber ueber Trigger", 0, 0f, EffectCost(e) + ", Stoss " + metres.ToString("0.#") + " m (" +
+                    (direct ? "direkt gesetzt, Staerke " + force.ToString("0.#")
+                            : "Kraft " + push.ToString("0.#") + ", Masse " + mass.ToString("0.##") + ", Ausruestung " + equip.ToString("0.##")) +
+                    "), Tempo +" + Pct(v) + " fuer " + dur.ToString("0.#") + " s, Verbuendete im Radius " + allies);
+        }
+
+        // 2.2.5: setzt Valheims Rueckstoss am Charakter direkt (|m_pushForce| = force, Weg = 0,2 x force). Wie Valheim nur, wenn der
+        // neue Stoss staerker ist als ein laufender. false = Feld nicht da oder Fehler, der Aufrufer nimmt dann ApplyPushback.
+        static bool SetPush(Character c, Vector3 dir, float force)
+        {
+            try
+            {
+                if (G22Rt.fPushForce == null) G22Rt.fPushForce = AccessTools.Field(typeof(Character), "m_pushForce");
+                if (c == null || G22Rt.fPushForce == null) return false;
+                dir.y = 0f;
+                if (dir.sqrMagnitude < 0.0001f || !(force > 0f)) return true;
+                Vector3 cur = (Vector3)G22Rt.fPushForce.GetValue(c);
+                if (cur.magnitude < force) G22Rt.fPushForce.SetValue(c, dir.normalized * force);
+                return true;
+            }
+            catch (Exception ex) { Fail("Astrid's Lead Stoss", ex); return false; }
         }
 
         // ---------------------------------------------------------------- Flueche beim Besitzer des Ziels
@@ -673,9 +773,9 @@ namespace Senfdeckel.PoVGemLevels
                 if (doomOn && G22Rt.doomed.TryGetValue(__instance, out s))
                 {
                     G22Rt.doomed.Remove(__instance);
-                    Vector3 at = __instance.GetCenterPoint();
+                    Vector3 at = __instance.GetCenterPoint(), foot = __instance.transform.position;
                     Character self = __instance;
-                    gems22Pending.Add(delegate { DoomBurst(self, at, s, "Tod"); });
+                    gems22Pending.Add(delegate { DoomBurst(self, at, foot, s, "Tod"); });
                 }
                 if (damnOn)
                 {
@@ -685,10 +785,10 @@ namespace Senfdeckel.PoVGemLevels
                     G22Rt.damnedBy.Remove(__instance);
                     if (v > 0f)
                     {
-                        Vector3 at = __instance.GetCenterPoint();
+                        Vector3 at = __instance.GetCenterPoint(), foot = __instance.transform.position;
                         float maxHp = __instance.GetMaxHealth();
                         Character self = __instance;
-                        gems22Pending.Add(delegate { DamnBurstNow(self, at, maxHp, v, by); });
+                        gems22Pending.Add(delegate { DamnBurstNow(self, at, foot, maxHp, v, by); });
                     }
                 }
             }
@@ -706,16 +806,18 @@ namespace Senfdeckel.PoVGemLevels
                 if (c == null || c.IsDead()) { (done = done ?? new List<Character>()).Add(c); continue; }
                 if (CurseOf(c, CurseDoom) > 0f) continue;
                 (done = done ?? new List<Character>()).Add(c);
-                DoomBurst(c, c.GetCenterPoint(), kv.Value, "Fluchende");
+                DoomBurst(c, c.GetCenterPoint(), c.transform.position, kv.Value, "Fluchende");
             }
             if (done != null) foreach (Character c in done) G22Rt.doomed.Remove(c);
         }
 
-        static void DoomBurst(Character self, Vector3 at, DoomState s, string why)
+        // 2.2.5: gesucht wird vom Fuss des Verfluchten (foot), nicht mehr von seiner Mitte (at). Valheims GetCharactersInRange misst in 3D
+        // bis zum Fuss der anderen; von der Mitte eines Trolls (3,3 m hoch) reichten 4 m am Boden nur 2,3 m weit. Effekte bleiben an der Mitte.
+        static void DoomBurst(Character self, Vector3 at, Vector3 foot, DoomState s, string why)
         {
             if (s == null || !(s.Stored > 0f)) { log.LogInfo("[Gem-Diag] Doom (Fluch " + Pct(s != null ? s.Value : 0f) + "): Weg " + why + ", nichts gespeichert"); return; }
             var list = new List<Character>();
-            Character.GetCharactersInRange(at, DoomRadius, list);
+            Character.GetCharactersInRange(foot, DoomRadius, list);
             int hits = 0;
             foreach (Character c in list)
             {
@@ -728,7 +830,7 @@ namespace Senfdeckel.PoVGemLevels
                 hit.m_attacker = s.Attacker;
                 hit.m_skill = Skills.SkillType.None;
                 hit.m_hitType = HitData.HitType.PlayerHit;
-                c.Damage(hit);
+                Burst23(c, hit);
                 hits++;
             }
             Wave(44, at, DoomRadius, false); // Execute
@@ -737,10 +839,10 @@ namespace Senfdeckel.PoVGemLevels
                         ", Treffer " + hits + ", Schaden je Treffer " + s.Stored.ToString("0.#") + " Geist, Radius " + DoomRadius + " m, Kosten – (Fluch)");
         }
 
-        static void DamnBurstNow(Character dead, Vector3 at, float maxHp, float v, ZDOID by)
+        static void DamnBurstNow(Character dead, Vector3 at, Vector3 foot, float maxHp, float v, ZDOID by) // 2.2.5: Suche vom Fuss, wie DoomBurst
         {
             var list = new List<Character>();
-            Character.GetCharactersInRange(at, DamnRadius, list);
+            Character.GetCharactersInRange(foot, DamnRadius, list);
             int hits = 0;
             float sum = 0f;
             foreach (Character c in list)
@@ -756,7 +858,7 @@ namespace Senfdeckel.PoVGemLevels
                 hit.m_attacker = by;
                 hit.m_skill = Skills.SkillType.None;
                 hit.m_hitType = HitData.HitType.PlayerHit;
-                c.Damage(hit);
+                Burst23(c, hit);
                 hits++;
                 sum += dmg;
             }
@@ -771,6 +873,7 @@ namespace Senfdeckel.PoVGemLevels
         static class G22Rt
         {
             internal static readonly Color TechniqueColour = new Color(0.93f, 0.42f, 0.36f); // PoVs GemCatalog.TechniqueColour
+            internal static FieldInfo fPushForce; // 2.2.5: Character.m_pushForce (Astrid's Lead), beim ersten Stoss gebunden
             internal static HoleState hole;
             internal static HealState freya;
             internal static readonly Dictionary<Character, DoomState> doomed = new Dictionary<Character, DoomState>();

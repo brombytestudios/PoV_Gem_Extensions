@@ -21,7 +21,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $here)) # linie-2.2.4: eine Ebene tiefer
+$root = Split-Path -Parent (Split-Path -Parent $here)
 $src = Join-Path $here 'src'
 $out = if ($OutDir) { $OutDir } else { Join-Path $here 'dist\Senfdeckel-PoVGemLevels' }
 
@@ -56,8 +56,18 @@ $resArgs = $icons | ForEach-Object { "/resource:$($_.FullName),icons.$($_.Name)"
 $srcFiles = @(Get-ChildItem $src -Filter '*.cs' | Sort-Object Name | ForEach-Object FullName)
 # Stufe 5: Modelle der Geisterwaffen aus derselben Quelle wie die Vorschau (model\src, ohne PreviewKit)
 $srcFiles += @((Join-Path $here 'model\src\Geometry.cs'), (Join-Path $here 'model\src\GhostDesigns.cs'))
-& $csc /nologo /target:library /platform:anycpu /optimize+ /codepage:65001 /warnaserror+ ("/out:" + $dll) @refArgs @resArgs @srcFiles
-if ($LASTEXITCODE -ne 0) { throw 'Kompilieren fehlgeschlagen.' }
+# 2.3.0: Antwortdatei fuer csc. Mit ueber 260 Icons wird die Befehlszeile sonst zu lang (Windows: 32767 Zeichen).
+$rsp = Join-Path ([IO.Path]::GetTempPath()) ("povgemlevels-" + [Guid]::NewGuid().ToString('N') + ".rsp")
+$rspLines = @('/target:library', '/platform:anycpu', '/optimize+', '/codepage:65001', '/warnaserror+', ('/out:"' + $dll + '"')) +
+            ($refArgs | ForEach-Object { $_ -replace '^/r:(.*)$', '/r:"$1"' }) +
+            ($resArgs | ForEach-Object { $_ -replace '^/resource:(.*),(icons\..*)$', '/resource:"$1",$2' }) +
+            ($srcFiles | ForEach-Object { '"' + $_ + '"' })
+[IO.File]::WriteAllLines($rsp, [string[]]$rspLines, (New-Object Text.UTF8Encoding($false)))
+& $csc /nologo "@$rsp"
+$cscExit = $LASTEXITCODE
+Remove-Item $rsp -Force -ErrorAction SilentlyContinue
+if ($cscExit -ne 0) { throw 'Kompilieren fehlgeschlagen.' }
+
 
 $lines = foreach ($f in Get-ChildItem $out -File) { '{0}  {1}  {2} Byte' -f (Get-FileHash $f.FullName -Algorithm SHA256).Hash, $f.Name, $f.Length }
 if (-not $OutDir) { $lines | Set-Content (Join-Path $here 'dist\Senfdeckel-PoVGemLevels.sha256.txt') -Encoding ASCII }

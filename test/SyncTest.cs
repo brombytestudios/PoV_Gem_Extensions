@@ -61,7 +61,7 @@ static class SyncTest
             if (s != want) { wrong++; Console.WriteLine("    " + (s ? "synchron, sollte lokal sein: " : "lokal, sollte synchron sein: ") + id); }
         }
         foreach (KeyValuePair<string, int> kv in perSection) Console.WriteLine("    synchron in '" + kv.Key + "': " + kv.Value);
-        Ok(wrong == 0 && synced == 68 && local == 2, "Jotunn IsSyncable: " + synced + " synchron (erwartet 68 = 1 Projektile (2.0.12) + 1 Uncut Gem (2.0.7) + 1 Spell-Gems (2.0.6) + 42 (2.0.0: 3 Boss-Schalter und 3 Kapazitaets-Gem-Werte raus, Cut levels dazu) + 9 Reserven + 2 Uncut Aura Gem + 3 Quiet Mind/Tempered Facet + 1 Beyond + 8 Geisterwaffen (2.0.2: 2 Obergrenzen dazu)), " + local + " lokal (erwartet 2: Level-up-Meldungen, Schleiffenster)");
+        Ok(wrong == 0 && synced == 77 && local == 2, "Jotunn IsSyncable: " + synced + " synchron (erwartet 77 = 5 Skill-Gems 2.3 (vier Stufen, Uncut-Faktor) + 3 Reserven der Herolde (2.3 Stufe B) + 1 Reserve Rime Mantle + 1 Projektile (2.0.12) + 1 Uncut Gem (2.0.7) + 1 Spell-Gems (2.0.6) + 42 (2.0.0: 3 Boss-Schalter und 3 Kapazitaets-Gem-Werte raus, Cut levels dazu) + 9 Reserven + 2 Uncut Aura Gem + 3 Quiet Mind/Tempered Facet + 1 Beyond + 8 Geisterwaffen (2.0.2: 2 Obergrenzen dazu)), " + local + " lokal (erwartet 2: Level-up-Meldungen, Schleiffenster)");
         bool tagsOk = true;
         foreach (ConfigDefinition d in cfg.Keys) if (cfg[d].Description.Tags == null) tagsOk = false;
         Ok(tagsOk, "keine Beschreibung mit Tags = null (Jotunn ruft Tags.FirstOrDefault auf)");
@@ -69,7 +69,7 @@ static class SyncTest
         // Werte setzen wie Jotunn beim Empfang (ConfigEntryBase.BoxedValue) und Reaktion pruefen
         var reserve = (System.Collections.IDictionary)p.GetField("reserveById", S).GetValue(null);
         var upkeep = (System.Collections.IDictionary)p.GetField("upkeepById", S).GetValue(null);
-        Ok(reserve.Count == 42 && upkeep.Count == 3, "Eitr-Reserve: " + reserve.Count + " Auren, " + upkeep.Count + " Support-Aufschlaege");
+        Ok(reserve.Count == 46 && upkeep.Count == 3, "Eitr-Reserve: " + reserve.Count + " Auren, " + upkeep.Count + " Support-Aufschlaege");
         ConfigEntryBase rune = (ConfigEntryBase)reserve["rune-aura"];
         rune.BoxedValue = 40f;
         Ok(Math.Abs((float)((ConfigEntry<float>)rune).Value - 40f) < 0.001f, "Rune Veil per BoxedValue auf 40 (wie Jotunn), Plugin liest 40");
@@ -84,8 +84,8 @@ static class SyncTest
         Ok(!(bool)all.BoxedValue, "Schneide-Level per BoxedValue aus, ApplyUnlocks ohne Fehler (offline ohne Gems)");
         string summary = (string)p.GetMethod("SyncSummary", S).Invoke(null, null);
         Console.WriteLine("  SyncSummary: " + summary);
-        Ok(summary.Contains("Summe 1615") && summary.Contains("Supports +10/+5/+5") && summary.Contains("Gem-Level bis 30"),
-           "SyncSummary zeigt die gesetzten Werte (Summe 1600 + 15 fuer Rune Veil 40)");
+        Ok(summary.Contains("Summe 1715") && summary.Contains("Supports +10/+5/+5") && summary.Contains("Gem-Level bis 30"),
+           "SyncSummary zeigt die gesetzten Werte (Summe 1625 + 15 fuer Rune Veil 40; 2.3.0: + 25 Rime Mantle, Stufe B: + 75 fuer die drei Herolde = 1715)");
 
         // 2.0.0: Kapazitaets-Gem entfernt (Entscheidung des Nutzers 04.12.2026): kein Abschnitt "1 - Capacity gem", kein Marker
         bool capLeft = false;
