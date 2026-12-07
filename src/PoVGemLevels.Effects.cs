@@ -473,6 +473,7 @@ namespace Senfdeckel.PoVGemLevels
         static void MakePackDefs(List<object> fresh)
         {
             packFresh.Clear();
+            packAttempted = true; // 2.3.5: Selbstpruefung beim Start (SelfCheck)
             Type tCat = PoVGemLevelsPlugin.tCat;
             mCatE = AccessTools.Method(tCat, "E");
             mCatCurse = AccessTools.Method(tCat, "Curse", new[] { typeof(string), typeof(string), typeof(string), typeof(string), typeof(string), typeof(float) });
@@ -534,7 +535,7 @@ namespace Senfdeckel.PoVGemLevels
             // PoVs Feld rankFree: eigene Werte, die nicht mit dem Rang steigen (Tempered Facet: Level, Quiet Mind: Deckel)
             try
             {
-                var rankFree = AccessTools.Field(tCat, "rankFree");
+                var rankFree = PovField(tCat, "rankFree");
                 var set = rankFree != null ? rankFree.GetValue(null) as HashSet<string> : null;
                 if (set != null) { set.Add("temper-levels"); set.Add("quiet-max"); set.Add("length"); set.Add("extra"); set.Add("bows"); set.Add("chains"); set.Add("dash");
                                    set.Add("refund"); set.Add("splinters"); set.Add("slams"); set.Add("waves"); set.Add("trail"); set.Add("cull");
@@ -1232,19 +1233,19 @@ namespace Senfdeckel.PoVGemLevels
             Type tMods = fNodeMods != null ? fNodeMods.FieldType : null;
             if (tEvent != null)
             {
-                fEvTarget = AccessTools.Field(tEvent, "Target");
-                fEvPos = AccessTools.Field(tEvent, "Pos");
-                fEvWeapon = AccessTools.Field(tEvent, "Weapon");
-                fEvHitDamage = AccessTools.Field(tEvent, "HitDamage");
-                fEvIncoming = AccessTools.Field(tEvent, "Incoming");
-                fEvHasHit = AccessTools.Field(tEvent, "HasHit");
-                fEvHasIncoming = AccessTools.Field(tEvent, "HasIncoming");
+                fEvTarget = PovField(tEvent, "Target");
+                fEvPos = PovField(tEvent, "Pos");
+                fEvWeapon = PovField(tEvent, "Weapon");
+                fEvHitDamage = PovField(tEvent, "HitDamage");
+                fEvIncoming = PovField(tEvent, "Incoming");
+                fEvHasHit = PovField(tEvent, "HasHit");
+                fEvHasIncoming = PovField(tEvent, "HasIncoming");
             }
             if (tMods != null)
             {
-                if (fDamageMore == null) fDamageMore = AccessTools.Field(tMods, "DamageMore");
-                if (fCooldownMore == null) fCooldownMore = AccessTools.Field(tMods, "CooldownMore");
-                fMinionDamageMore = AccessTools.Field(tMods, "MinionDamageMore");
+                if (fDamageMore == null) fDamageMore = PovField(tMods, "DamageMore");
+                if (fCooldownMore == null) fCooldownMore = PovField(tMods, "CooldownMore");
+                fMinionDamageMore = PovField(tMods, "MinionDamageMore");
             }
             if (tRuntime != null)
             {
@@ -1287,7 +1288,7 @@ namespace Senfdeckel.PoVGemLevels
             if (tProgress != null)
             {
                 mProgressCur = AccessTools.PropertyGetter(tProgress, "Current");
-                fProgressStats = AccessTools.Field(tProgress, "Stats");
+                fProgressStats = PovField(tProgress, "Stats");
                 if (tBonus != null && fProgressStats != null)
                 {
                     mMinionHealth = AccessTools.Method(tBonus, "MinionHealthFactor", new[] { fProgressStats.FieldType });

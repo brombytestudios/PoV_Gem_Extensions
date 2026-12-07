@@ -354,7 +354,7 @@ namespace Senfdeckel.PoVGemLevels
                 mIsProjHit = AccessTools.Method(tCritT, "IsProjectile", new[] { typeof(HitData) });
                 mWeaponOfHit = AccessTools.Method(tCritT, "WeaponOf", new[] { typeof(HitData) });
                 Type tProf = AccessTools.TypeByName("PassiveTree.WeaponProfile");
-                fProfCombat = tProf != null ? AccessTools.Field(tProf, "Combat") : null;
+                fProfCombat = tProf != null ? PovField(tProf, "Combat") : null;
             }
             if (tScope != null) mNodeOfCtx = AccessTools.Method(tScope, "NodeOf", new[] { typeof(int) });
             if (tKinds != null)
@@ -378,21 +378,21 @@ namespace Senfdeckel.PoVGemLevels
             mRinging = Getter("PassiveTree.Gems.ResonatingShield", "Ringing");
             mLinkChan = Getter("PassiveTree.LinkStaves", "Channeling");
             Type tDrop = AccessTools.TypeByName("PassiveTree.Gems.DropSpells");
-            if (tDrop != null) fGrowing = AccessTools.Field(tDrop, "growing");
+            if (tDrop != null) fGrowing = PovField(tDrop, "growing");
             if (tStaff != null) mStaffOfAttack = AccessTools.Method(tStaff, "OfAttack", new[] { typeof(Attack) });
-            if (tSpell != null) fSpellTags = AccessTools.Field(tSpell, "Tags");
+            if (tSpell != null) fSpellTags = PovField(tSpell, "Tags");
             if (tAlt != null) mMadeBy23 = AccessTools.Method(tAlt, "MadeBy", new[] { typeof(Attack) });
             if (tApiProj != null)
             {
                 mMakeEthereal = AccessTools.Method(tApiProj, "MakeEthereal", new[] { typeof(Projectile) });
                 mEtherealShare = AccessTools.PropertyGetter(tApiProj, "EtherealShare");
             }
-            if (tMod != null) fModForm = AccessTools.Field(tMod, "Form");
-            fProjVel = AccessTools.Field(typeof(Projectile), "m_vel");
-            fProjOwner = AccessTools.Field(typeof(Projectile), "m_owner");
-            fProjDidHit = AccessTools.Field(typeof(Projectile), "m_didHit");
-            fAttackHold = AccessTools.Field(typeof(Character), "m_attackHold");
-            fSecondaryHold = AccessTools.Field(typeof(Character), "m_secondaryAttackHold");
+            if (tMod != null) fModForm = PovField(tMod, "Form");
+            fProjVel = PovField(typeof(Projectile), "m_vel");
+            fProjOwner = PovField(typeof(Projectile), "m_owner");
+            fProjDidHit = PovField(typeof(Projectile), "m_didHit");
+            fAttackHold = PovField(typeof(Character), "m_attackHold");
+            fSecondaryHold = PovField(typeof(Character), "m_secondaryAttackHold");
             try { statEndurance = ParseStat("SteadfastReductionPct"); } catch (Exception) { statEndurance = null; }
             try { statArmour = ParseStat("ArmorPct"); } catch (Exception) { statArmour = null; }
 

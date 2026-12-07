@@ -217,7 +217,7 @@ namespace Senfdeckel.PoVGemLevels
     {
         public const string PluginGuid = "senfdeckel.povgemlevels"; // bleibt, damit nie zwei Fassungen zugleich laden
         public const string PluginName = "PoV Gem Extensions";
-        public const string PluginVersion = "2.3.3";
+        public const string PluginVersion = "2.3.6";
         const string PovGuid = "treextr.pathofvalheiman";
         const string JotunnGuid = "com.jotunn.jotunn";
 
@@ -749,7 +749,7 @@ namespace Senfdeckel.PoVGemLevels
         static Type tGemDef, tGemInstance, tNode, tNodeState, tTag, tStat, tMod;
         // Teil 3 (Auren); fehlen sie, bleiben nur die Auren aus
         static MethodInfo mCatA, mDefNum, mDefP, mTunOf, mSchemeGet, mOverCap, mWorking, mAuraRadius, mAuraStrength, mBuff, mPulse,
-                          mLooksSet, mReserveOf, mArt;
+                          mLooksSet, mReserveOf, mReserveInc, mArt;
         static FieldInfo fTunById, fDefBossKey, fDefBossName, fDefParams, fDefPct, fDefName, fNodeMods, fCostMore, fKnobBase;
         static ConstructorInfo cKnob, cMod;
         static Type tSubject;
@@ -879,6 +879,8 @@ namespace Senfdeckel.PoVGemLevels
             string nowInfo = InitNow(harmony, failed); // 2.0.10: wirkende Werte im Tooltip
             string volleyInfo = InitVolley(harmony, failed); // 2.0.12: eine Zahlung je Angriff, egal wie viele Projektile
             string msInfo = InitMs(harmony, failed); // 2.1.0: Magic_Supremacy-Staebe verleihen Skill-Gems
+            string cardInfo = InitCard(harmony, failed); // 2.3.6: GE-Zeilen auf PoVs Gem-Karte (ab PoV 7.3.0)
+            povHarmony = harmony;
 
             int povRows = 0, povFound = 0;
             foreach (ReserveRow r in Reserves)
@@ -903,10 +905,12 @@ namespace Senfdeckel.PoVGemLevels
             Logger.LogInfo(nowInfo);
             Logger.LogInfo(volleyInfo);
             Logger.LogInfo(msInfo);
+            Logger.LogInfo(cardInfo);
             Logger.LogInfo("PoV " + povApiVersion + ": " + registered + " Gems ueber GemCatalog.Register angemeldet" +
                            (registerFailed.Count > 0 ? ", FEHLT: " + string.Join(", ", registerFailed.ToArray()) : "") +
                            ". Schneiden: " + UnlockSummary() + ".");
             if (failed.Count > 0) Logger.LogWarning("Nicht gepatcht: " + string.Join("; ", failed.ToArray()));
+            SelfCheck(); // 2.3.5: fehlende Gems laut melden
 
             // 1.4.2: Config-Sync ueber Jotunn
             string hookError = null;
@@ -1026,7 +1030,7 @@ namespace Senfdeckel.PoVGemLevels
             string ver = null;
             if (tApi != null)
             {
-                FieldInfo fVer = AccessTools.Field(tApi, "Version");
+                FieldInfo fVer = PovField(tApi, "Version");
                 try { ver = fVer != null ? fVer.GetValue(null) as string : null; }
                 catch (Exception) { ver = null; }
             }
@@ -1041,7 +1045,7 @@ namespace Senfdeckel.PoVGemLevels
             if (apiOk && reg != null && reg.ReturnType == typeof(bool)) return null;
             Type tPlug = AccessTools.TypeByName("PassiveTree.Plugin");
             string pov = null;
-            FieldInfo fPovVer = tPlug != null ? AccessTools.Field(tPlug, "VERSION") : null;
+            FieldInfo fPovVer = tPlug != null ? PovField(tPlug, "VERSION") : null;
             try { pov = fPovVer != null ? fPovVer.GetValue(null) as string : null; }
             catch (Exception) { pov = null; }
             return "PoV " + (pov ?? "?") + ", " + povApiVersion + (reg == null ? ", ohne GemCatalog.Register" : "");
@@ -1119,7 +1123,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (s.Drawback != "upkeep") continue;
                 ConfigEntry<float> e = cfg.Bind(r4, s.Name + " upkeep (" + s.Id + ")", s.DrawbackValue,
                     Synced("Fester Eitr-Aufschlag je Verbindung des Supports " + s.Name + " auf Rang 1; wird je Rang um 5 % kleiner " +
-                           "(Rang 5 = 80 %). Dazu kommen PoVs 5 Eitr je Support-Verbindung. Standard " + Num(s.DrawbackValue) + ".",
+                           "(Rang 5 = 80 %). Dazu kommt PoVs eigener Zuschlag je Support-Verbindung (bis PoV 7.2: 5 Eitr, ab PoV 7.3: 20 % der Aura-Reserve). Standard " + Num(s.DrawbackValue) + ".",
                            new AcceptableValueRange<float>(0f, 1000f)));
                 e.SettingChanged += upkeepChanged;
                 upkeepById[s.Id] = e;
@@ -1177,27 +1181,27 @@ namespace Senfdeckel.PoVGemLevels
                 tCat == null || tPlayer == null || tItems == null || tText == null || tBoardCalc == null || tXp == null || tTag == null)
                 return "Gem-Typen";
 
-            fBoardCells = AccessTools.Field(tBoard, "Cells");
-            fSchemeNodes = AccessTools.Field(tScheme, "Nodes");
-            fNodeState = AccessTools.Field(tNode, "State");
-            fNodeWhy = AccessTools.Field(tNode, "Why");
-            fPlayerState = AccessTools.Field(tPlayer, "state");
-            fLastCredited = AccessTools.Field(tXp, "LastCredited");
+            fBoardCells = PovField(tBoard, "Cells");
+            fSchemeNodes = PovField(tScheme, "Nodes");
+            fNodeState = PovField(tNode, "State");
+            fNodeWhy = PovField(tNode, "Why");
+            fPlayerState = PovField(tPlayer, "state");
+            fLastCredited = PovField(tXp, "LastCredited");
             // 2.0.0: GemCatalog.All ist eine Property (Liste), angemeldet wird ueber GemCatalog.Register (Typen festgelegt)
             mCatAllGet = AccessTools.PropertyGetter(tCat, "All");
             mCatRegister = AccessTools.Method(tCat, "Register", new[] { tGemDef, typeof(string).MakeByRefType() });
             mDefTopRank = AccessTools.PropertyGetter(tGemDef, "TopRank");
-            fDefLevel = AccessTools.Field(tGemDef, "Level");
-            fDefTint = AccessTools.Field(tGemDef, "Tint");
+            fDefLevel = PovField(tGemDef, "Level");
+            fDefTint = PovField(tGemDef, "Tint");
             Type tLevels = AccessTools.TypeByName("PassiveTree.Gems.GemLevels");
             mLevelsWorking = tLevels != null ? AccessTools.Method(tLevels, "Working", new[] { tGemInstance, AccessTools.TypeByName("PassiveTree.StatSet") }) : null;
             if (mLevelsWorking != null && mLevelsWorking.ReturnType != typeof(int)) mLevelsWorking = null;
-            fCatById = AccessTools.Field(tCat, "byId");
-            fCatByPrefab = AccessTools.Field(tCat, "byPrefab");
-            fCatColours = AccessTools.Field(tCat, "gemColours");
-            fDefNotInDrops = AccessTools.Field(tGemDef, "NotInDrops");
-            fDefFlavor = AccessTools.Field(tGemDef, "Flavor");
-            fDefGrows = AccessTools.Field(tGemDef, "Grows"); // 2.0.8
+            fCatById = PovField(tCat, "byId");
+            fCatByPrefab = PovField(tCat, "byPrefab");
+            fCatColours = PovField(tCat, "gemColours");
+            fDefNotInDrops = PovField(tGemDef, "NotInDrops");
+            fDefFlavor = PovField(tGemDef, "Flavor");
+            fDefGrows = PovField(tGemDef, "Grows"); // 2.0.8
             mCatS = AccessTools.Method(tCat, "S");
             mCatFind = AccessTools.Method(tCat, "Find", new[] { typeof(string) });
             mCatOfPrefab = AccessTools.Method(tCat, "OfPrefab", new[] { typeof(string) });
@@ -1245,8 +1249,8 @@ namespace Senfdeckel.PoVGemLevels
                 mProperties.ReturnType != typeof(IEnumerable<KeyValuePair<string, string>>))
                 mProperties = null;
 
-            FieldInfo fRank = AccessTools.Field(tGemInstance, "Rank"), fIid = AccessTools.Field(tGemInstance, "Iid"),
-                      fDef = AccessTools.Field(tGemInstance, "Def"), fGem = AccessTools.Field(tNode, "Gem"), fCap = AccessTools.Field(tNode, "Capacity");
+            FieldInfo fRank = PovField(tGemInstance, "Rank"), fIid = PovField(tGemInstance, "Iid"),
+                      fDef = PovField(tGemInstance, "Def"), fGem = PovField(tNode, "Gem"), fCap = PovField(tNode, "Capacity");
             if (fRank == null || fRank.FieldType != typeof(int) || fIid == null || fIid.FieldType != typeof(string) || fDef == null ||
                 fDef.FieldType != tGemDef || fGem == null || fGem.FieldType != tGemInstance || fCap == null || fCap.FieldType != typeof(float))
                 return "GemInstance/Node-Felder";
@@ -1255,7 +1259,7 @@ namespace Senfdeckel.PoVGemLevels
             giDef = Getter<object>(fDef);
             nodeGem = Getter<object>(fGem);
             setNodeCapacity = Setter<float>(fCap);
-            FieldInfo fId = AccessTools.Field(tGemDef, "Id");
+            FieldInfo fId = PovField(tGemDef, "Id");
             if (fId == null || fId.FieldType != typeof(string)) return "GemDef.Id";
             defId = Getter<string>(fId);
             Type tArt = AccessTools.TypeByName("PassiveTree.Gems.GemArt");
@@ -1278,8 +1282,8 @@ namespace Senfdeckel.PoVGemLevels
             mDefNum = AccessTools.Method(tGemDef, "Num", new[] { typeof(string), typeof(float), typeof(bool) });
             mDefP = AccessTools.Method(tGemDef, "P", new[] { typeof(string) });
             mTunOf = AccessTools.Method(tTun, "Of", new[] { typeof(string) });
-            fTunById = AccessTools.Field(tTun, "byId");
-            fKnobBase = AccessTools.Field(tKnob, "Base"); // optional (1.4.2): Support-Aufschlaege aus der Config
+            fTunById = PovField(tTun, "byId");
+            fKnobBase = PovField(tKnob, "Base"); // optional (1.4.2): Support-Aufschlaege aus der Config
             if (fKnobBase != null && fKnobBase.FieldType != typeof(float)) fKnobBase = null;
             cKnob = AccessTools.Constructor(tKnob, new[] { typeof(string), tStat, typeof(string), typeof(float), typeof(bool), typeof(string) });
             cMod = AccessTools.Constructor(tMod, new[] { tStat, typeof(float), typeof(bool) });
@@ -1292,13 +1296,18 @@ namespace Senfdeckel.PoVGemLevels
             mPulse = AccessTools.Method(tAuras, "Pulse", new[] { typeof(Player) });
             mLooksSet = AccessTools.Method(tLooks, "Set", new[] { typeof(string), typeof(float) });
             mReserveOf = AccessTools.Method(mResolve.DeclaringType, "ReserveOf", new[] { tNode, typeof(float), typeof(float) });
-            fDefBossKey = AccessTools.Field(tGemDef, "BossKey");
-            fDefBossName = AccessTools.Field(tGemDef, "BossName");
-            fDefParams = AccessTools.Field(tGemDef, "Params");
-            fDefPct = AccessTools.Field(tGemDef, "PctParam");
-            fDefName = AccessTools.Field(tGemDef, "Name");
-            fNodeMods = AccessTools.Field(tNode, "Mods");
-            fCostMore = fNodeMods != null ? AccessTools.Field(fNodeMods.FieldType, "CostMore") : null;
+            // 2.3.6 optional (ab PoV 7.3.0): jeder Support erhoeht die Reserve um einen Anteil (gem.board.support-reserve-inc) statt um
+            // feste 5 Eitr. Fehlt die Methode (PoV 7.2.1), gilt die bisherige Regel.
+            mReserveInc = mResolve.DeclaringType.GetMethod("SupportReserveInc", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null,
+                                                           new[] { tNode }, null);
+            if (mReserveInc != null && mReserveInc.ReturnType != typeof(float)) mReserveInc = null;
+            fDefBossKey = PovField(tGemDef, "BossKey");
+            fDefBossName = PovField(tGemDef, "BossName");
+            fDefParams = PovField(tGemDef, "Params");
+            fDefPct = PovField(tGemDef, "PctParam");
+            fDefName = PovField(tGemDef, "Name");
+            fNodeMods = PovField(tNode, "Mods");
+            fCostMore = fNodeMods != null ? PovField(fNodeMods.FieldType, "CostMore") : null;
             // Optional (1.4.0): Mod.Over_(Stat, Wert, Subject[]) fuer Auren nur auf eine Schadensart oder auf Slams
             tSubject = AccessTools.TypeByName("PassiveTree.Subject");
             if (tSubject != null) mModOver = AccessTools.Method(tMod, "Over_", new[] { tStat, typeof(float), tSubject.MakeArrayType() });
@@ -1321,9 +1330,9 @@ namespace Senfdeckel.PoVGemLevels
             mDefDrawback = AccessTools.Method(tGemDef, "Drawback", new[] { typeof(string), typeof(float), typeof(bool) });
             mSupportOn = AccessTools.Method(tBoardCalc, "SupportOn", new[] { tGemInstance, tGemDef });
             Type tMods = fNodeMods.FieldType;
-            fEffectInc = AccessTools.Field(tMods, "EffectInc");
-            fAreaInc = AccessTools.Field(tMods, "AreaInc");
-            fNodeSupports = AccessTools.Field(tNode, "Supports");
+            fEffectInc = PovField(tMods, "EffectInc");
+            fAreaInc = PovField(tMods, "AreaInc");
+            fNodeSupports = PovField(tNode, "Supports");
             var all = new object[] { mCatValue, mDefDrawback, mSupportsFn, mSupportOn, fEffectInc, fAreaInc, fNodeSupports };
             string[] names = "Value,Drawback,Supports,SupportOn,EffectInc,AreaInc,Node.Supports".Split(',');
             for (int i = 0; i < all.Length; i++) if (all[i] == null) return names[i];
@@ -1392,8 +1401,8 @@ namespace Senfdeckel.PoVGemLevels
             tLayer = tLooks.GetNestedType("Layer", nf);
             tRig = tLooks.GetNestedType("Rig", nf);
             if (tLook == null || tLayer == null || tRig == null) return "Look/Layer/Rig";
-            fLooksArr = AccessTools.Field(tLooks, "looks");
-            fPovMaskKey = AccessTools.Field(tLooks, "MaskKey");
+            fLooksArr = PovField(tLooks, "looks");
+            fPovMaskKey = PovField(tLooks, "MaskKey");
             mMakeLine = AccessTools.Method(tLooks, "MakeLine", new[] { typeof(Transform), typeof(bool), typeof(bool) });
             mMakeParticles = AccessTools.Method(tLooks, "MakeParticles", new[] { typeof(Transform), tLayer });
             mHideRim = AccessTools.Method(tLooks, "HideRim", new[] { tRig });
@@ -1406,15 +1415,15 @@ namespace Senfdeckel.PoVGemLevels
                                                                         typeof(Vector3), typeof(bool), typeof(float), typeof(float), typeof(bool) });
             MethodInfo mGround = AccessTools.Method(tLooks, "GroundUnder", new[] { typeof(Vector3), typeof(bool).MakeByRefType() });
             MethodInfo mMax = AccessTools.Method(tLooks, "MaxLife", new[] { tRig });
-            fRigLook = AccessTools.Field(tRig, "Look"); fRigRoot = AccessTools.Field(tRig, "Root"); fRigId = AccessTools.Field(tRig, "Id");
-            fRigRim = AccessTools.Field(tRig, "Rim"); fRigSoft = AccessTools.Field(tRig, "Soft"); fRigCore = AccessTools.Field(tRig, "Core");
-            fRigWave = AccessTools.Field(tRig, "Wave"); fRigArcs = AccessTools.Field(tRig, "Arcs"); fRigCrown = AccessTools.Field(tRig, "Crown");
-            fRigJitter = AccessTools.Field(tRig, "CrownJitter"); fRigPs = AccessTools.Field(tRig, "Ps"); fRigOwed = AccessTools.Field(tRig, "Owed");
-            fRigLamp = AccessTools.Field(tRig, "Lamp");
-            FieldInfo fAlpha = AccessTools.Field(tRig, "Alpha"), fGroundY = AccessTools.Field(tRig, "GroundY"), fRadius = AccessTools.Field(tRig, "Radius"),
-                      fOffAt = AccessTools.Field(tRig, "OffAt"), fAloftAlpha = AccessTools.Field(tRig, "AloftAlpha"), fOn = AccessTools.Field(tRig, "On"),
-                      fLive = AccessTools.Field(tRig, "Live"), fHeights = AccessTools.Field(tRig, "HeightsReady"), fRoll = AccessTools.Field(tRig, "Roll"),
-                      fOwner = AccessTools.Field(tRig, "Owner");
+            fRigLook = PovField(tRig, "Look"); fRigRoot = PovField(tRig, "Root"); fRigId = PovField(tRig, "Id");
+            fRigRim = PovField(tRig, "Rim"); fRigSoft = PovField(tRig, "Soft"); fRigCore = PovField(tRig, "Core");
+            fRigWave = PovField(tRig, "Wave"); fRigArcs = PovField(tRig, "Arcs"); fRigCrown = PovField(tRig, "Crown");
+            fRigJitter = PovField(tRig, "CrownJitter"); fRigPs = PovField(tRig, "Ps"); fRigOwed = PovField(tRig, "Owed");
+            fRigLamp = PovField(tRig, "Lamp");
+            FieldInfo fAlpha = PovField(tRig, "Alpha"), fGroundY = PovField(tRig, "GroundY"), fRadius = PovField(tRig, "Radius"),
+                      fOffAt = PovField(tRig, "OffAt"), fAloftAlpha = PovField(tRig, "AloftAlpha"), fOn = PovField(tRig, "On"),
+                      fLive = PovField(tRig, "Live"), fHeights = PovField(tRig, "HeightsReady"), fRoll = PovField(tRig, "Roll"),
+                      fOwner = PovField(tRig, "Owner");
             var all = new object[] { fLooksArr, fPovMaskKey, mMakeLine, mMakeParticles, mHideRim, mOffLine, mLooksTick, mUpd, mGround, mMax,
                                      fRigLook, fRigRoot, fRigId, fRigRim, fRigSoft, fRigCore, fRigWave, fRigArcs, fRigCrown, fRigJitter, fRigPs,
                                      fRigOwed, fRigLamp, fAlpha, fGroundY, fRadius, fOffAt, fAloftAlpha, fOn, fLive, fHeights, fRoll, fOwner };
@@ -1437,7 +1446,7 @@ namespace Senfdeckel.PoVGemLevels
                 rigSetOffAt = Setter<float>(fOffAt); rigSetAloftAlpha = Setter<float>(fAloftAlpha);
                 rigSetOn = Setter<bool>(fOn); rigSetLive = Setter<bool>(fLive); rigSetHeights = Setter<bool>(fHeights);
                 rigSetRoll = Setter<int>(fRoll); rigSetOwner = Setter<Player>(fOwner);
-                FieldInfo fNview = AccessTools.Field(typeof(Character), "m_nview");
+                FieldInfo fNview = PovField(typeof(Character), "m_nview");
                 if (fNview == null) return "Character.m_nview";
                 charZdo = ZdoGetter(fNview);
             }
@@ -1456,7 +1465,7 @@ namespace Senfdeckel.PoVGemLevels
             Label none = il.DefineLabel();
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Castclass, typeof(Character));
-            il.Emit(OpCodes.Ldfld, fNview);
+            EmitLoad(il, fNview);
             il.Emit(OpCodes.Dup);
             il.Emit(OpCodes.Brfalse_S, none);
             il.Emit(OpCodes.Dup);
@@ -1561,7 +1570,7 @@ namespace Senfdeckel.PoVGemLevels
             ILGenerator il = dm.GetILGenerator();
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Castclass, f.DeclaringType);
-            il.Emit(OpCodes.Ldfld, f);
+            EmitLoad(il, f);
             il.Emit(OpCodes.Ret);
             return (Func<object, T>)dm.CreateDelegate(typeof(Func<object, T>));
         }
@@ -1573,7 +1582,7 @@ namespace Senfdeckel.PoVGemLevels
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Castclass, f.DeclaringType);
             il.Emit(OpCodes.Ldarg_1);
-            il.Emit(OpCodes.Stfld, f);
+            EmitStore(il, f);
             il.Emit(OpCodes.Ret);
             return (Action<object, T>)dm.CreateDelegate(typeof(Action<object, T>));
         }
@@ -2469,7 +2478,7 @@ namespace Senfdeckel.PoVGemLevels
             var pov = fLooksArr.GetValue(null) as Array;
             if (pov == null) return false;
             povMaskKey = (int)fPovMaskKey.GetValue(null);
-            FieldInfo fKind = AccessTools.Field(tLook, "Kind"), fLayers = AccessTools.Field(tLook, "Layers");
+            FieldInfo fKind = PovField(tLook, "Kind"), fLayers = PovField(tLook, "Layers");
             ownLooks = new object[Looks.Length];
             rigPool = new Stack<object>[Looks.Length];
             for (int i = 0; i < Looks.Length; i++)
@@ -2601,11 +2610,11 @@ namespace Senfdeckel.PoVGemLevels
         static readonly MethodInfo mMemberwiseClone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
         static object Clone(object o) { return mMemberwiseClone.Invoke(o, null); }
 
-        static object GetF(object o, string name) { return AccessTools.Field(o.GetType(), name).GetValue(o); }
+        static object GetF(object o, string name) { return PovField(o.GetType(), name).GetValue(o); }
 
         static void SetF(object o, string name, object value)
         {
-            FieldInfo f = AccessTools.Field(o.GetType(), name);
+            FieldInfo f = PovField(o.GetType(), name);
             if (f == null) return; // aeltere/neuere PoV-Fassung ohne dieses Feld: Standardwert bleibt
             if (f.FieldType.IsEnum && value is int) value = Enum.ToObject(f.FieldType, value);
             f.SetValue(o, value);
@@ -2697,6 +2706,39 @@ namespace Senfdeckel.PoVGemLevels
         // PoV (GemBoard.ReserveOf): (Anteil x volles Eitr + 5 je Support-Verbindung [+ Gifts/Malice-Zuschlaege]) x CostMore
         // x max(0,1; 1 - Effizienz). Hier wird der Anteil durch den festen Wert ersetzt und der Aufschlag addiert, beides mit
         // denselben Faktoren; alles andere rechnet PoV wie bisher.
+        // 2.3.6 (Entscheidung des Nutzers 07.12.2026, "PoVs neue Regel"): PoV 7.3.0 rechnet
+        // ((Anteil x volles Eitr [+ Gifts]) x (1 + Anteil je Support x Supports) [+ Malice]) x CostMore x max(0,1; 1 - Effizienz).
+        // Der feste Wert bekommt denselben Faktor: fester Wert x (1 + 0,2 x Supports). Der Regler (gem.board.support-reserve-inc)
+        // und die Ausnahme fuer Gifts kommen aus PoVs eigener Methode. Unter PoV 7.2.1 gibt es sie nicht, dort bleibt es bei +5 je Support.
+        internal static bool ReserveNewRule { get { return mReserveInc != null; } }
+
+        // Rein (offline getestet): was zum Ergebnis von PoV dazukommt, vor CostMore und Effizienz.
+        internal static float ReserveAdd(float fixedVal, float share, float fullEitr, float inc)
+        {
+            return (fixedVal - share * Math.Max(0f, fullEitr)) * (1f + Math.Max(0f, inc));
+        }
+
+        // Je Ausloesung eine Zeile fuer den Spieltest (einmal je Aura, Zahl der Supports und Ergebnis, hoechstens 60 je Sitzung)
+        static readonly HashSet<string> reserveDiagSeen = new HashSet<string>();
+
+        static void ReserveDiag(object def, int supports, float fixedVal, float inc, float costMore, float efficiency, float pov, float res)
+        {
+            if (reserveDiagSeen.Count >= 60) return;
+            string id = defId(def);
+            if (!reserveDiagSeen.Add(id + "|" + supports + "|" + Mathf.RoundToInt(res * 10f))) return;
+            log.LogInfo("[Gem-Diag] Reserve " + id + ": fest " + Num(fixedVal) + ", Supports " + supports + ", Anteil +" + Num(inc * 100f) + " %, CostMore " +
+                        Num(costMore) + ", Effizienz " + Num(efficiency) + ", PoV " + Num(pov) + " -> " + Num(res) +
+                        " (Regel " + (ReserveNewRule ? "ab 7.3: fest x (1 + Anteil)" : "bis 7.2: fest + 5 je Support") + ")");
+        }
+
+        // PoVs Anteil fuer alle Supports einer Aura zusammen (0,2 x Zahl der Supports; Gifts: 0). 0 unter PoV 7.2.1.
+        static float ReserveInc(object node)
+        {
+            if (mReserveInc == null || node == null) return 0f;
+            try { return Math.Max(0f, (float)mReserveInc.Invoke(null, new object[] { node })); }
+            catch (Exception e) { Fail("Reserve-Anteil", e); return 0f; }
+        }
+
         static void ReservePostfix(object a, float efficiency, float fullEitr, ref float __result)
         {
             if (a == null) return;
@@ -2705,14 +2747,15 @@ namespace Senfdeckel.PoVGemLevels
                 object gi = nodeGem(a);
                 object def = gi != null ? giDef(gi) : null;
                 if (def == null) return;
-                float add = 0f, fixedVal = -1f;
+                float add = 0f, fixedVal = -1f, inc = 0f;
                 bool any = false;
                 ConfigEntry<float> fixedEitr;
                 if (reserveById.TryGetValue(defId(def), out fixedEitr))
                 {
                     float share = Convert.ToSingle(mDefP.Invoke(def, new object[] { "reserve-share" }));
                     fixedVal = Mathf.Max(0f, fixedEitr.Value);
-                    add += fixedVal - share * Mathf.Max(0f, fullEitr);
+                    inc = ReserveInc(a); // 2.3.6: unter PoV 7.3.0 mal (1 + Anteil je Support)
+                    add += ReserveAdd(fixedVal, share, fullEitr, inc);
                     any = true;
                 }
                 IList links = fNodeSupports != null ? fNodeSupports.GetValue(a) as IList : null;
@@ -2728,11 +2771,11 @@ namespace Senfdeckel.PoVGemLevels
                     }
                 float cut = QuietCut(a); // 1.6.0: Quiet Mind
                 if (!any && !(cut > 0f)) return;
-                float res = __result;
+                float res = __result, costMore = 1f;
                 if (any)
                 {
                     object mods = fNodeMods.GetValue(a);
-                    float costMore = mods != null ? (float)fCostMore.GetValue(mods) : 1f;
+                    costMore = mods != null ? (float)fCostMore.GetValue(mods) : 1f;
                     res = Mathf.Max(0f, res + add * costMore * Mathf.Max(0.1f, 1f - efficiency));
                 }
                 if (cut > 0f)
@@ -2741,6 +2784,7 @@ namespace Senfdeckel.PoVGemLevels
                     float floor = Mathf.Min(res, QuietFloor * (fixedVal >= 0f ? fixedVal : res));
                     res = Mathf.Max(res * (1f - cut), floor);
                 }
+                if (fixedVal >= 0f) ReserveDiag(def, links != null ? links.Count : 0, fixedVal, inc, costMore, efficiency, __result, res);
                 __result = res;
             }
             catch (Exception e) { Fail("Reserve", e); }
@@ -2910,6 +2954,10 @@ namespace Senfdeckel.PoVGemLevels
             {
                 object d = giDef(gi);
                 if (!OwnLevels(d)) return r;
+                // 2.3.6: Ein Rang ueber 5 an einem Gem mit Hoechstrang 5 kommt nur aus EffRankOfItem (Tooltip: PoV baut dort eine
+                // GemInstance ohne Iid aus dem Rang des Items) und ist schon das wirksame Level. Vorher fiel er hier auf 5 zurueck,
+                // und Titel und Beschreibung im Tooltip standen auf Level 5 (plus Baum).
+                if (r > MaxRank) return r;
                 int xl = r;
                 if (r >= MaxRank) { EnsureLoaded(); xl = LevelOf(gi); }
                 return WorkingLevel(xl, TreeBonus(d), MaxFor(gi));
@@ -3075,7 +3123,18 @@ namespace Senfdeckel.PoVGemLevels
                 if (fireDef != null && firePrefabId != null && item.m_dropPrefab != null && item.m_dropPrefab.name == firePrefabId)
                     FireRows(item, __result); // 1.5.0: aktueller Schaden der Feuer-Aura
                 AddSupportedBy(item, __result); // 2.0.7: Zeile mit allen passenden Supports, seit 2.0.11 "Compatible supports (n): ..."
-                if ((!gemOn || Mathf.Clamp(item.m_quality, 1, MaxRank) < MaxRank || !OwnLevels(ItemDef(item)))) return; // 2.0.0
+                string level = LevelLine(item);
+                if (level != null) __result.Add(level);
+            }
+            catch (Exception e) { Fail("Tooltip", e); }
+        }
+
+        // Goldene Zeile "Level l/max ... XP a/b" eines Gems mit eigenem Level (Rang 5, Hoechstrang 5), sonst null.
+        // 2.3.6: aus RowsPostfix geloest, damit PoVs Gem-Karte (ab 7.3.0) dieselbe Zeile bekommt (PoVGemLevels.Card.cs).
+        static string LevelLine(ItemDrop.ItemData item)
+        {
+            {
+                if ((!gemOn || Mathf.Clamp(item.m_quality, 1, MaxRank) < MaxRank || !OwnLevels(ItemDef(item)))) return null; // 2.0.0
                 string iid = ItemIid(item);
                 float x = iid != null ? ItemXp(item, iid) : 0f;
                 float into, next;
@@ -3099,9 +3158,8 @@ namespace Senfdeckel.PoVGemLevels
                 }
                 if (xl < max) sb.Append(" · XP ").Append(Mathf.FloorToInt(into)).Append('/').Append(Mathf.CeilToInt(next));
                 else if (xl == lvl) sb.Append(" · max level");
-                __result.Add(sb.Append("</color>").ToString());
+                return sb.Append("</color>").ToString();
             }
-            catch (Exception e) { Fail("Tooltip", e); }
         }
 
         // ---------------------------------------------------------------- Erfahrung

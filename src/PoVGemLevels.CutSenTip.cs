@@ -35,14 +35,14 @@ namespace Senfdeckel.PoVGemLevels
                 Type tTip = AccessTools.TypeByName("SeneaLUI.Components.Tip"), tSlot = AccessTools.TypeByName("SeneaLUI.Components.Slot");
                 Type tPlug = AccessTools.TypeByName("SeneaLUI.Plugin");
                 if (tTooltip == null && tSlot == null) return; // kein SeneaL UI
-                fSenActive = tPlug != null ? AccessTools.Field(tPlug, "Active") : null;
+                fSenActive = tPlug != null ? PovField(tPlug, "Active") : null;
                 if (fSenActive != null && (!fSenActive.IsStatic || fSenActive.FieldType != typeof(bool))) fSenActive = null;
                 if (tTooltip != null && tTips != null && tTip != null)
                 {
                     Type fn = typeof(Func<>).MakeGenericType(tTip);
                     mSenBind = AccessTools.Method(tTooltip, "Bind", new[] { typeof(RectTransform), fn, typeof(RectTransform) });
                     mSenHide = AccessTools.Method(tTooltip, "Hide", Type.EmptyTypes);
-                    fSenRoot = AccessTools.Field(tTooltip, "_root");
+                    fSenRoot = PovField(tTooltip, "_root");
                     MethodInfo forItem = AccessTools.Method(tTips, "ForItem", new[] { typeof(ItemDrop.ItemData), typeof(int), typeof(bool), typeof(int) });
                     if (mSenBind != null && forItem != null && forItem.ReturnType == tTip && fSenRoot != null && fSenRoot.FieldType == typeof(RectTransform))
                     {
@@ -62,6 +62,7 @@ namespace Senfdeckel.PoVGemLevels
                 }
                 log.LogInfo("Schleiffenster: SeneaL UI gefunden, Item-Tooltip " + (senTipOk ? "von SeneaL" : "von PoV (SeneaL-Tooltip passt nicht)") +
                             ", Kacheln " + (senSlotOk ? "als SeneaL-Slot (mit SeneaL-Theme)" : "wie bisher") + ".");
+                SenBindHold();
             }
             catch (Exception e)
             {
@@ -70,9 +71,60 @@ namespace Senfdeckel.PoVGemLevels
             }
         }
 
+        // 2.3.6: Die SeneaL PoV Bridge haelt ab ihrem Testbau fuer PoV 7.3.0 einen Tooltip fest, solange Alt gedrueckt ist, und kann ihn
+        // anpinnen (TooltipLinks). Ein gehaltener Tooltip bleibt beim Verlassen der Kachel stehen und nimmt Mausklicks an
+        // (CanvasGroup.blocksRaycasts); im Schleiffenster liegt er ueber unserem Fenster und damit ueber Kacheln, die man anklicken
+        // will. Alles Halten haengt an TooltipLinks.Holding (ShowPrefix, ExitPrefix und der Tick fragen nur dort; der Tick pinnt bei
+        // true und loest bei false). Solange das Schleiffenster offen ist, sagt Holding deshalb "nein": der Tooltip verhaelt sich
+        // wie ohne Alt (folgt der Maus, schluckt keine Klicks, kein Pin), ein vorher gepinnter wird vom Tick der Bridge geloest.
+        // Aeltere Bridges (bis 4.9.0) haben TooltipLinks nicht; dann ist nichts zu tun.
+        static bool senHoldBound, senHoldOk;
+        static int senHoldDiagFrame = -1;
+
+        static void SenBindHold()
+        {
+            if (senHoldBound) return;
+            senHoldBound = true;
+            try
+            {
+                Type tLinks = AccessTools.TypeByName("SeneaLUI.PovSkills.TooltipLinks");
+                if (tLinks == null) return; // Bridge ohne Alt/Pin
+                MethodInfo holding = tLinks.GetMethod("get_Holding", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null,
+                                                      Type.EmptyTypes, null);
+                if (holding == null || holding.ReturnType != typeof(bool) || povHarmony == null)
+                {
+                    log.LogWarning("Schleiffenster: Alt/Pin-Tooltip der Bridge gefunden, aber TooltipLinks.Holding passt nicht. Ein mit Alt " +
+                                   "gehaltener oder gepinnter Tooltip kann Kacheln ueberdecken und Klicks schlucken.");
+                    return;
+                }
+                povHarmony.Patch(holding, null, Hm("SenHoldingPostfix"));
+                senHoldOk = true;
+                log.LogInfo("Schleiffenster: Alt/Pin-Tooltip der Bridge gefunden. Solange das Schleiffenster offen ist, wird kein Tooltip " +
+                            "gehalten oder gepinnt (Kacheln bleiben frei und klickbar).");
+            }
+            catch (Exception e)
+            {
+                senHoldOk = false;
+                log.LogWarning("Schleiffenster: Alt/Pin-Tooltip der Bridge nicht gebunden (" + (e.InnerException ?? e).Message + "). Ein mit Alt " +
+                               "gehaltener oder gepinnter Tooltip kann Kacheln ueberdecken und Klicks schlucken.");
+            }
+        }
+
+        // Rein (offline getestet)
+        internal static bool HoldAllowed(bool holding, bool cutWindowOpen) { return holding && !cutWindowOpen; }
+
+        static void SenHoldingPostfix(ref bool __result)
+        {
+            if (!__result || !senHoldOk || HoldAllowed(__result, cwActive)) return;
+            __result = false;
+            if (senHoldDiagFrame == cwOpenedFrame) return; // eine Zeile je Oeffnen des Fensters
+            senHoldDiagFrame = cwOpenedFrame;
+            log.LogInfo("[Gem-Diag] Schleiffenster: Tooltip nicht gehalten (Alt oder Pin der Bridge), Kacheln bleiben frei und klickbar");
+        }
+
         static int SenConst(Type t, string name, int fallback)
         {
-            FieldInfo f = AccessTools.Field(t, name);
+            FieldInfo f = PovField(t, name);
             try { return f == null ? fallback : Convert.ToInt32(f.IsLiteral ? f.GetRawConstantValue() : f.GetValue(null)); }
             catch (Exception) { return fallback; }
         }

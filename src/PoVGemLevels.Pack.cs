@@ -834,7 +834,7 @@ namespace Senfdeckel.PoVGemLevels
             winterAnim = new HashSet<Character>();
             calmSeen = new Dictionary<StatusEffect, float>();
             Type tCat = PoVGemLevelsPlugin.tCat;
-            fDefRole = AccessTools.Field(tGemDef, "Role");
+            fDefRole = PovField(tGemDef, "Role");
             Type tRole = AccessTools.TypeByName("PassiveTree.Gems.Role");
             Type tItems = AccessTools.TypeByName("PassiveTree.Gems.GemItems");
             Type tText = AccessTools.TypeByName("PassiveTree.Gems.GemText");
@@ -865,11 +865,11 @@ namespace Senfdeckel.PoVGemLevels
                 {
                     const BindingFlags nf = BindingFlags.Public | BindingFlags.NonPublic;
                     Type tCur = tLoot.GetNestedType("CurrencyDef", nf), tTab = tLoot.GetNestedType("TableDef", nf), tEnt = tLoot.GetNestedType("EntryDef", nf);
-                    fLootCurrency = AccessTools.Field(tLoot, "Currency");
-                    fLootTables = AccessTools.Field(tLoot, "Tables");
-                    if (tCur != null) { fCurId = AccessTools.Field(tCur, "Id"); fCurWeight = AccessTools.Field(tCur, "Weight"); fCurFamily = AccessTools.Field(tCur, "Family"); }
-                    if (tTab != null) { fTabId = AccessTools.Field(tTab, "Id"); fTabEntries = AccessTools.Field(tTab, "Entries"); }
-                    if (tEnt != null) { fEntId = AccessTools.Field(tEnt, "Id"); fEntWeight = AccessTools.Field(tEnt, "Weight"); }
+                    fLootCurrency = PovField(tLoot, "Currency");
+                    fLootTables = PovField(tLoot, "Tables");
+                    if (tCur != null) { fCurId = PovField(tCur, "Id"); fCurWeight = PovField(tCur, "Weight"); fCurFamily = PovField(tCur, "Family"); }
+                    if (tTab != null) { fTabId = PovField(tTab, "Id"); fTabEntries = PovField(tTab, "Entries"); }
+                    if (tEnt != null) { fEntId = PovField(tEnt, "Id"); fEntWeight = PovField(tEnt, "Weight"); }
                     MethodInfo mLoad = AccessTools.Method(tLoot, "Load", Type.EmptyTypes);
                     bool lootOk = mLoad != null && fLootCurrency != null && fLootTables != null && fCurId != null && fCurWeight != null &&
                                   fCurFamily != null && fTabId != null && fTabEntries != null && fEntId != null && fEntWeight != null &&
@@ -888,13 +888,13 @@ namespace Senfdeckel.PoVGemLevels
                       ", Auren nur daraus: " + (cfgAuraUncut.Value ? "ja" : "nein"));
 
             // Zonen-Auren
-            FieldInfo fNview = AccessTools.Field(typeof(Character), "m_nview");
+            FieldInfo fNview = PovField(typeof(Character), "m_nview");
             if (fNview != null) zoneZdo = ZdoGetter(fNview);
-            FieldInfo fSemanChar = AccessTools.Field(typeof(SEMan), "m_character");
+            FieldInfo fSemanChar = PovField(typeof(SEMan), "m_character");
             if (fSemanChar != null) semanChar = Getter<Character>(fSemanChar);
-            FieldInfo fZanim = AccessTools.Field(typeof(Character), "m_zanim");
+            FieldInfo fZanim = PovField(typeof(Character), "m_zanim");
             if (fZanim != null && fZanim.FieldType == typeof(ZSyncAnimation)) charZanim = Getter<ZSyncAnimation>(fZanim);
-            FieldInfo fSeTime = AccessTools.Field(typeof(StatusEffect), "m_time");
+            FieldInfo fSeTime = PovField(typeof(StatusEffect), "m_time");
             if (fSeTime != null && fSeTime.FieldType == typeof(float)) { seTime = Getter<float>(fSeTime); seSetTime = Setter<float>(fSeTime); }
             seBurning = SEMan.s_statusEffectBurning; sePoison = SEMan.s_statusEffectPoison;
             seFrost = SEMan.s_statusEffectFrost; seLightning = SEMan.s_statusEffectLightning;
@@ -935,9 +935,9 @@ namespace Senfdeckel.PoVGemLevels
             if (effSup > 0 && tRuntime != null && tHits != null)
             {
                 Type tMods = fNodeMods.FieldType;
-                fDamageMore = AccessTools.Field(tMods, "DamageMore");
-                fCooldownMore = AccessTools.Field(tMods, "CooldownMore");
-                fNodeEffects = AccessTools.Field(tNode, "Effects");
+                fDamageMore = PovField(tMods, "DamageMore");
+                fCooldownMore = PovField(tMods, "CooldownMore");
+                fNodeEffects = PovField(tNode, "Effects");
                 mWorks = AccessTools.PropertyGetter(tNode, "Works");
                 Type tEv = AccessTools.TypeByName("PassiveTree.Gems.GemEvent");
                 // 2.0.0: Ueberladungen ueber die Parametertypen festlegen (PoV 7 hat neue Ueberladungen und Parameter)

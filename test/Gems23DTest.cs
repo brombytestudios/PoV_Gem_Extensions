@@ -200,10 +200,10 @@ public static class Gems23DTest
         int stands = 0;
         foreach (string pov in povs)
         {
-            if (!pov.Contains("7.2.")) continue;
+            if (!(pov.Contains("7.2.") || pov.Contains("7.3."))) continue;
             stands++;
             var m = ModuleDefinition.ReadModule(pov);
-            string v = "PoV " + (pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
+            string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
             Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
             Func<string, string, MethodDefinition> PM = (t, n) => { var td = T(t); return td != null ? td.Methods.FirstOrDefault(x => x.Name == n) : null; };
             Func<TypeDefinition, string, long> EV = (td, n) => { var f = td != null ? td.Fields.FirstOrDefault(x => x.Name == n) : null; return f != null && f.HasConstant ? Convert.ToInt64(f.Constant) : -1; };
@@ -281,7 +281,7 @@ public static class Gems23DTest
             var scheme = T("PassiveTree.Gems.Node");
             Ok(scheme != null && scheme.Fields.Any(x => x.Name == "Effects") && scheme.Fields.Any(x => x.Name == "State"), v + ": Node.Effects und Node.State (arbeitender Runestone-Knoten mit Zauber daneben)");
         }
-        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => x.Contains("7.2.")), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3."))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
 
         string managed = dirs.Select(d => Path.Combine(d, "assembly_valheim.dll")).FirstOrDefault(File.Exists);
         Ok(managed != null, "assembly_valheim.dll gefunden");

@@ -58,6 +58,7 @@ namespace Senfdeckel.PoVGemLevels
                                                           "Staves", "Pickaxes", "Bombs", "Scepters", "Traps", "Torches" };
         internal static readonly string[] WeaponAlso = { null, "Knife", null, null, null, null, "Unarmed", null, null, "Staff", null, null, null, null, null };
         internal const int WeaponStaves = 9;
+        internal const int WeaponScepters = 12; // 2.3.6: ab PoV 7.3.0 wirkt man Zauber von Hand mit Stab oder Zepter (SpellGems.Caster)
 
         internal struct Row { public int Section; public int Start; public int Count; public bool Head; }
 
@@ -200,6 +201,17 @@ namespace Senfdeckel.PoVGemLevels
 
         static ConfigEntry<bool> cfgCutWindow;
         static bool cwBound, cwBroken, cwActive, cwBridgeDone;
+        static bool cwCasterSceptre, cwSceptreDiag; // 2.3.6: PoV hat SpellGems.Caster (Stab oder Zepter)
+
+        // Ab PoV 7.3.0 fragt SpellGems.MayCast nicht mehr Staff, sondern Caster (Stab oder Zepter). Der Chip "Scepters" gehoert dann
+        // zu jedem Zauber von Hand, der nicht mit jeder Waffe geht.
+        static bool CwHasCaster(Type tSpells)
+        {
+            if (tSpells == null) return false;
+            foreach (MethodInfo m in tSpells.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                if (m.Name == "Caster" && m.ReturnType == typeof(bool)) return true;
+            return false;
+        }
         static Harmony cwHarmony;
         static Type tCw, tCwCat, tCwTextKind, tCwTreeSearch, tCwTag;
         static FieldInfo fCwRoot, fCwWin, fCwBlank, fCwUncut, fCwCuts, fCwCutDef, fCwCutE, fCwEntryWhy, fCwRaisDef, fCwRaisRank, fCwRaisItem,
@@ -283,14 +295,14 @@ namespace Senfdeckel.PoVGemLevels
             Type tCwCutRow = tCw.GetNestedType("Cut", nf), tEntry = tCw.GetNestedType("Entry", nf), tRais = tCut.GetNestedType("Raisable", nf);
             tCwCat = tCw.GetNestedType("Cat", nf);
             tCwTextKind = tLook != null ? tLook.GetNestedType("Text", nf) : null;
-            fCwRoot = AccessTools.Field(tCw, "root"); fCwWin = AccessTools.Field(tCw, "win"); fCwBlank = AccessTools.Field(tCw, "blank");
-            fCwUncut = AccessTools.Field(tCw, "uncut"); fCwCuts = AccessTools.Field(tCw, "cuts");
-            if (tCwCutRow != null) { fCwCutDef = AccessTools.Field(tCwCutRow, "Def"); fCwCutE = AccessTools.Field(tCwCutRow, "E"); }
-            if (tEntry != null) fCwEntryWhy = AccessTools.Field(tEntry, "Why");
-            if (tRais != null) { fCwRaisDef = AccessTools.Field(tRais, "Def"); fCwRaisRank = AccessTools.Field(tRais, "Rank"); fCwRaisItem = AccessTools.Field(tRais, "Item"); }
-            fCwGiDef = AccessTools.Field(tGemInstance, "Def"); fCwGiIid = AccessTools.Field(tGemInstance, "Iid");
-            fCwGiRank = AccessTools.Field(tGemInstance, "Rank"); fCwGiRev = AccessTools.Field(tGemInstance, "Rev");
-            fCwDefRole = AccessTools.Field(tGemDef, "Role"); fCwDefReplaces = AccessTools.Field(tGemDef, "Replaces");
+            fCwRoot = PovField(tCw, "root"); fCwWin = PovField(tCw, "win"); fCwBlank = PovField(tCw, "blank");
+            fCwUncut = PovField(tCw, "uncut"); fCwCuts = PovField(tCw, "cuts");
+            if (tCwCutRow != null) { fCwCutDef = PovField(tCwCutRow, "Def"); fCwCutE = PovField(tCwCutRow, "E"); }
+            if (tEntry != null) fCwEntryWhy = PovField(tEntry, "Why");
+            if (tRais != null) { fCwRaisDef = PovField(tRais, "Def"); fCwRaisRank = PovField(tRais, "Rank"); fCwRaisItem = PovField(tRais, "Item"); }
+            fCwGiDef = PovField(tGemInstance, "Def"); fCwGiIid = PovField(tGemInstance, "Iid");
+            fCwGiRank = PovField(tGemInstance, "Rank"); fCwGiRev = PovField(tGemInstance, "Rev");
+            fCwDefRole = PovField(tGemDef, "Role"); fCwDefReplaces = PovField(tGemDef, "Replaces");
             mCwClose = AccessTools.Method(tCw, "Close", Type.EmptyTypes); mCwIsOpen = AccessTools.PropertyGetter(tCw, "IsOpen");
             mCwGui = AccessTools.PropertyGetter(tCw, "Gui");
             if (tCwCat != null) { mCwIn = AccessTools.Method(tCw, "In", new[] { tGemDef, tCwCat }); mCwCatName = AccessTools.Method(tCw, "CatName", new[] { tCwCat }); }
@@ -316,18 +328,18 @@ namespace Senfdeckel.PoVGemLevels
             // Suitable (PoVs GemSuit, 7.0.3) - optional
             mCwIsSpell = AccessTools.PropertyGetter(tGemDef, "IsSpell");
             mCwMayCast = tSpells != null ? AccessTools.Method(tSpells, "MayCast", new[] { tGemDef, typeof(ItemDrop.ItemData) }) : null;
-            if (tBoard != null) { mCwWhyNotFeed = AccessTools.Method(tBoard, "WhyNotFeed", new[] { tGemDef, tGemDef }); mCwSupports = AccessTools.Method(tBoard, "Supports", new[] { tGemDef, tGemDef }); fCwGbCells = AccessTools.Field(tBoard, "Cells"); }
+            if (tBoard != null) { mCwWhyNotFeed = AccessTools.Method(tBoard, "WhyNotFeed", new[] { tGemDef, tGemDef }); mCwSupports = AccessTools.Method(tBoard, "Supports", new[] { tGemDef, tGemDef }); fCwGbCells = PovField(tBoard, "Cells"); }
             mCwState = tPlayer != null ? AccessTools.PropertyGetter(tPlayer, "State") : null;
             if (tState != null) { mCwAt = AccessTools.Method(tState, "At", new[] { typeof(string) }); mCwIsOpenCell = AccessTools.Method(tState, "IsOpen", new[] { typeof(string) }); }
-            fCwCellId = tCell != null ? AccessTools.Field(tCell, "Id") : null;
+            fCwCellId = tCell != null ? PovField(tCell, "Id") : null;
             mCwOnItem = tGrants != null ? AccessTools.Method(tGrants, "OnItem", new[] { tGemDef, typeof(Player), typeof(ItemDrop.ItemData) }) : null;
             // 2.3.1: Typ-Reiter und Chips aus PoVs eigenen Merkmalen; alles ausser der Rolle ist optional (fehlt etwas, fehlt nur der Chip)
             Type tSubjects = AccessTools.TypeByName("PassiveTree.Subjects"), tWeapons = AccessTools.TypeByName("PassiveTree.Gems.GemWeapons");
             Type tWiki = AccessTools.TypeByName("PassiveTree.Wiki");
             tCwWeaponKind = AccessTools.TypeByName("PassiveTree.WeaponKind");
             mCwIsCurse = AccessTools.PropertyGetter(tGemDef, "IsCurse");
-            fCwDefCurse = AccessTools.Field(tGemDef, "Curse");
-            fCwDefCastWith = AccessTools.Field(tGemDef, "CastWith");
+            fCwDefCurse = PovField(tGemDef, "Curse");
+            fCwDefCastWith = PovField(tGemDef, "CastWith");
             mCwKinds = tGrants != null ? AccessTools.Method(tGrants, "Kinds", new[] { tGemDef }) : null;
             mCwAnyWeapon = tSpells != null ? AccessTools.Method(tSpells, "AnyWeapon", new[] { tGemDef }) : null;
             mCwOfKind = tSubjects != null && tCwWeaponKind != null ? AccessTools.Method(tSubjects, "OfKind", new[] { tCwWeaponKind }) : null;
@@ -335,6 +347,7 @@ namespace Senfdeckel.PoVGemLevels
             mCwFold = tWiki != null ? AccessTools.Method(tWiki, "FoldSearch", new[] { typeof(string) }) : null;
             if (mCwKinds != null && (!mCwKinds.IsStatic || !typeof(IEnumerable).IsAssignableFrom(mCwKinds.ReturnType))) mCwKinds = null;
             if (mCwAnyWeapon != null && (!mCwAnyWeapon.IsStatic || mCwAnyWeapon.ReturnType != typeof(bool))) mCwAnyWeapon = null;
+            cwCasterSceptre = CwHasCaster(tSpells); // 2.3.6
             if (mCwOfKind != null && !mCwOfKind.IsStatic) mCwOfKind = null;
             if (mCwRequires != null && (!mCwRequires.IsStatic || mCwRequires.ReturnType != typeof(string))) mCwRequires = null;
             if (mCwFold != null && (!mCwFold.IsStatic || mCwFold.ReturnType != typeof(string))) mCwFold = null;
@@ -396,10 +409,10 @@ namespace Senfdeckel.PoVGemLevels
             {
                 Type tDlg = AccessTools.TypeByName("SeneaLUI.PovSkills.GemCutDialog");
                 if (tDlg == null) return; // keine Bridge (Server, Spieler ohne SeneaL)
-                FieldInfo fFilled = AccessTools.Field(tDlg, "Filled");
+                FieldInfo fFilled = PovField(tDlg, "Filled");
                 MethodInfo mOpened = AccessTools.Method(tDlg, "Opened", new[] { typeof(bool) });
                 Type tWinBase = AccessTools.TypeByName("SeneaLUI.PovSkills.Window");
-                fCwBridgeWant = tWinBase != null ? AccessTools.Field(tWinBase, "Want") : null;
+                fCwBridgeWant = tWinBase != null ? PovField(tWinBase, "Want") : null;
                 if (fFilled == null || !fFilled.IsStatic || fFilled.FieldType != typeof(Action) || mOpened == null || fCwBridgeWant == null)
                 {
                     WarnOnce("cw-bridge", "SeneaL-Bridge: GemCutDialog passt nicht (Filled/Opened/Want), neues Schleiffenster bleibt aus.");
@@ -721,6 +734,15 @@ namespace Senfdeckel.PoVGemLevels
                 {
                     bool any = mCwAnyWeapon != null && (bool)mCwAnyWeapon.Invoke(null, new[] { def });
                     if (!any) m |= 1 << CutPick.WeaponStaves;
+                    if (!any && cwCasterSceptre)
+                    {
+                        m |= 1 << CutPick.WeaponScepters; // 2.3.6
+                        if (!cwSceptreDiag)
+                        {
+                            cwSceptreDiag = true;
+                            log.LogInfo("[Gem-Diag] Schleiffenster: Zepter-Kaestchen an Zaubern von Hand (PoV SpellGems.Caster), erster: " + defId(def));
+                        }
+                    }
                     var with = fCwDefCastWith != null ? fCwDefCastWith.GetValue(def) as Array : null;
                     if (with != null && cwSubjectBit != null)
                         foreach (object s in with) { int b; if (cwSubjectBit.TryGetValue(Convert.ToInt32(s), out b)) m |= 1 << b; }
@@ -832,9 +854,9 @@ namespace Senfdeckel.PoVGemLevels
                 if (!cwCoverBound)
                 {
                     cwCoverBound = true;
-                    fCwCanvas = AccessTools.Field(tCw, "canvas");
+                    fCwCanvas = PovField(tCw, "canvas");
                     Type tClans = AccessTools.TypeByName("Clans.UI.ChatPanel");
-                    fCwClansPanel = tClans != null ? AccessTools.Field(tClans, "instance") : null;
+                    fCwClansPanel = tClans != null ? PovField(tClans, "instance") : null;
                     if (fCwCanvas == null) log.LogWarning("Schleiffenster: PoVs GemCutWindow.canvas fehlt, Fenster bleibt auf PoVs Ebene.");
                 }
                 var canvas = fCwCanvas != null ? fCwCanvas.GetValue(pov) as Canvas : null;
@@ -1074,12 +1096,15 @@ namespace Senfdeckel.PoVGemLevels
             return CwCatLabel(cwCats[tab], null, CutPick.TypeWords[tab]);
         }
 
+        // 2.3.4: bis 2.3.3 stand hier immer Ueberlauf "Ellipsis". Mit SeneaLs Schrift (ohne das Zeichen U+2026) schrieb TextMeshPro
+        // dafuer je Text eine Warnung und schaltete selbst auf "Truncate" (siehe CwSkinFont in CutSkin.cs). Im SeneaL-Look darum
+        // gleich "Truncate"; in PoVs Holz-Look bleibt es wie bisher. Der Text schrumpft vorher bis zur Mindestgroesse.
         static void CwOneLine(TMP_Text t, float min, float max)
         {
             if (t == null) return;
             t.enableAutoSizing = true;
             t.fontSizeMin = min; t.fontSizeMax = max;
-            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.overflowMode = cwThemed ? TextOverflowModes.Truncate : TextOverflowModes.Ellipsis;
         }
 
         static void CwTabBtn(string label, int count, bool on, float x, float w, int tab)

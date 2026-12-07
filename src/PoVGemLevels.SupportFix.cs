@@ -204,7 +204,7 @@ namespace Senfdeckel.PoVGemLevels
             if (tCat == null || tGemDef == null) return false;
             mSbAll = AccessTools.PropertyGetter(tCat, "All");
             mSbName = AccessTools.Method(tCat, "Name", new[] { tGemDef });
-            fSbHidden = AccessTools.Field(tGemDef, "Hidden");
+            fSbHidden = PovField(tGemDef, "Hidden");
             return mSbAll != null && mSbName != null;
         }
 

@@ -172,22 +172,22 @@ namespace Senfdeckel.PoVGemLevels
                 failed.Add("PoV StaffSpells/AltAttacks/StatText fehlt (Magic_Supremacy-Staebe ohne Gems)");
                 return msState = "MS-Staebe: AUS (PoV-Typen fehlen)";
             }
-            fSsAll = AccessTools.Field(tSS, "All"); fSsByStaff = AccessTools.Field(tSS, "byStaff"); fSsByProvider = AccessTools.Field(tSS, "byProvider");
-            fSsProviders = AccessTools.Field(tSS, "Providers"); fSsHitting = AccessTools.Field(tSS, "hitting");
-            fSpId = AccessTools.Field(tSpell, "Id"); fSpName = AccessTools.Field(tSpell, "Name"); fSpWeapons = AccessTools.Field(tSpell, "Weapons");
-            fSpText = AccessTools.Field(tSpell, "Text"); fSpGlyph = AccessTools.Field(tSpell, "Glyph"); fSpRow = AccessTools.Field(tSpell, "Row");
-            fSpStaves = AccessTools.Field(tSpell, "Staves"); fSpTakes = AccessTools.Field(tSpell, "Takes"); fSpTags = AccessTools.Field(tSpell, "Tags");
-            fSpChips = AccessTools.Field(tSpell, "Chips"); fSpOwn = AccessTools.Field(tSpell, "Own"); fSpLevel = AccessTools.Field(tSpell, "Level");
-            fSpShape = AccessTools.Field(tSpell, "Shape"); fSpTheme = AccessTools.Field(tSpell, "Theme"); fSpReach = AccessTools.Field(tSpell, "Reach");
-            fSpDef = AccessTools.Field(tSpell, "Def"); fSpProvider = AccessTools.Field(tSpell, "Provider");
-            fMarkSpell = AccessTools.Field(tMark, "Spell"); fMarkLevel = AccessTools.Field(tMark, "Level");
-            fMsNodeMods = tNode != null ? AccessTools.Field(tNode, "Mods") : null;
+            fSsAll = PovField(tSS, "All"); fSsByStaff = PovField(tSS, "byStaff"); fSsByProvider = PovField(tSS, "byProvider");
+            fSsProviders = PovField(tSS, "Providers"); fSsHitting = PovField(tSS, "hitting");
+            fSpId = PovField(tSpell, "Id"); fSpName = PovField(tSpell, "Name"); fSpWeapons = PovField(tSpell, "Weapons");
+            fSpText = PovField(tSpell, "Text"); fSpGlyph = PovField(tSpell, "Glyph"); fSpRow = PovField(tSpell, "Row");
+            fSpStaves = PovField(tSpell, "Staves"); fSpTakes = PovField(tSpell, "Takes"); fSpTags = PovField(tSpell, "Tags");
+            fSpChips = PovField(tSpell, "Chips"); fSpOwn = PovField(tSpell, "Own"); fSpLevel = PovField(tSpell, "Level");
+            fSpShape = PovField(tSpell, "Shape"); fSpTheme = PovField(tSpell, "Theme"); fSpReach = PovField(tSpell, "Reach");
+            fSpDef = PovField(tSpell, "Def"); fSpProvider = PovField(tSpell, "Provider");
+            fMarkSpell = PovField(tMark, "Spell"); fMarkLevel = PovField(tMark, "Level");
+            fMsNodeMods = tNode != null ? PovField(tNode, "Mods") : null;
             Type tMods = AccessTools.TypeByName("PassiveTree.Gems.SupportMods");
-            fModsArea = tMods != null ? AccessTools.Field(tMods, "AreaInc") : null;
-            fModsDur = tMods != null ? AccessTools.Field(tMods, "DurationInc") : null;
-            fCatGranted = AccessTools.Field(tCat, "granted");
-            fStI = AccessTools.Field(tStatText, "I"); fStA = AccessTools.Field(tStatText, "A");
-            fDefWeapons = AccessTools.Field(tGemDef, "Weapons");
+            fModsArea = tMods != null ? PovField(tMods, "AreaInc") : null;
+            fModsDur = tMods != null ? PovField(tMods, "DurationInc") : null;
+            fCatGranted = PovField(tCat, "granted");
+            fStI = PovField(tStatText, "I"); fStA = PovField(tStatText, "A");
+            fDefWeapons = PovField(tGemDef, "Weapons");
             mSsOfAttack = AccessTools.Method(tSS, "OfAttack", new[] { typeof(Attack) });
             mSsMarkOf = AccessTools.Method(tSS, "MarkOf", new[] { typeof(GameObject) });
             mSsLevelNow = AccessTools.Method(tSS, "LevelNow", new[] { tSpell });
@@ -266,12 +266,12 @@ namespace Senfdeckel.PoVGemLevels
 
                     // Provider wie PoVs statischer Konstruktor
                     object prov = Activator.CreateInstance(tProvider);
-                    tProvider.GetField("Id").SetValue(prov, "spell:" + gem.Id);
-                    tProvider.GetField("Primary").SetValue(prov, true);
-                    tProvider.GetField("Spell").SetValue(prov, true);
-                    tProvider.GetField("Applies").SetValue(prov, Lambda(tProvider.GetField("Applies").FieldType, mApplies, sp, 1));
-                    tProvider.GetField("Make").SetValue(prov, Lambda(tProvider.GetField("Make").FieldType, mMake, sp, 2));
-                    tProvider.GetField("Name").SetValue(prov, NameLambda(tProvider.GetField("Name").FieldType, mCatName, sp));
+                    PovField(tProvider, "Id").SetValue(prov, "spell:" + gem.Id);
+                    PovField(tProvider, "Primary").SetValue(prov, true);
+                    PovField(tProvider, "Spell").SetValue(prov, true);
+                    PovField(tProvider, "Applies").SetValue(prov, Lambda(PovField(tProvider, "Applies").FieldType, mApplies, sp, 1));
+                    PovField(tProvider, "Make").SetValue(prov, Lambda(PovField(tProvider, "Make").FieldType, mMake, sp, 2));
+                    PovField(tProvider, "Name").SetValue(prov, NameLambda(PovField(tProvider, "Name").FieldType, mCatName, sp));
                     MsSetVariant(prov); // PoV 7.0.3: Provider.Variant = StaffSpells.Variant(ItemData)
                     fSpProvider.SetValue(sp, prov);
 
@@ -283,15 +283,15 @@ namespace Senfdeckel.PoVGemLevels
                         fSpGlyph.GetValue(sp), text, Array.CreateInstance(tMod, 0) });
                     SetDef(def, "ByRows", true);
                     SetDef(def, "Takes", fSpTakes.GetValue(sp));
-                    SetDef(def, "CostOf", Lambda(AccessTools.Field(tGemDef, "CostOf").FieldType, mEitrOf, sp, 0));
-                    SetDef(def, "SpellCanRun", Lambda(AccessTools.Field(tGemDef, "SpellCanRun").FieldType, mCanTrigger, sp, 0));
-                    SetDef(def, "SpellRun", Lambda(AccessTools.Field(tGemDef, "SpellRun").FieldType, mRunTriggered, sp, 0));
-                    FieldInfo fKinds = AccessTools.Field(tGemDef, "OnKinds");
+                    SetDef(def, "CostOf", Lambda(PovField(tGemDef, "CostOf").FieldType, mEitrOf, sp, 0));
+                    SetDef(def, "SpellCanRun", Lambda(PovField(tGemDef, "SpellCanRun").FieldType, mCanTrigger, sp, 0));
+                    SetDef(def, "SpellRun", Lambda(PovField(tGemDef, "SpellRun").FieldType, mRunTriggered, sp, 0));
+                    FieldInfo fKinds = PovField(tGemDef, "OnKinds");
                     Array kinds = Array.CreateInstance(fKinds.FieldType.GetElementType(), 2);
                     kinds.SetValue(Enum.ToObject(kinds.GetType().GetElementType(), 33), 0);
                     kinds.SetValue(Enum.ToObject(kinds.GetType().GetElementType(), 34), 1);
                     fKinds.SetValue(def, kinds);
-                    var fixedSet = (HashSet<string>)AccessTools.Field(tGemDef, "Fixed").GetValue(def);
+                    var fixedSet = (HashSet<string>)PovField(tGemDef, "Fixed").GetValue(def);
                     if (gem.Takes != 0) { mDefNum.Invoke(def, new object[] { "share", 1f, true }); fixedSet.Add("share"); }
                     mDefNum.Invoke(def, new object[] { "eitr", 1f, true });
                     fixedSet.Add("eitr");
@@ -395,7 +395,7 @@ namespace Senfdeckel.PoVGemLevels
 
         static void SetDef(object def, string field, object v)
         {
-            FieldInfo f = AccessTools.Field(tGemDef, field);
+            FieldInfo f = PovField(tGemDef, field);
             if (f == null) throw new MissingFieldException("GemDef." + field);
             f.SetValue(def, v);
         }
@@ -418,7 +418,7 @@ namespace Senfdeckel.PoVGemLevels
         // PoV 7.0.3: Provider.Variant (Func<ItemData, string>) setzt PoV fuer jeden Zauber auf StaffSpells.Variant; 7.0.2 hat es nicht
         static void MsSetVariant(object prov)
         {
-            FieldInfo f = tProvider.GetField("Variant");
+            FieldInfo f = PovField(tProvider, "Variant");
             if (f == null) return;
             MethodInfo v = AccessTools.Method(tSS, "Variant", new[] { typeof(ItemDrop.ItemData) });
             if (v == null) { WarnOnce("ms-variant", "MS-Staebe: Provider.Variant ohne StaffSpells.Variant - bleibt leer"); return; }
@@ -670,16 +670,16 @@ namespace Senfdeckel.PoVGemLevels
             mDgTriggered = tCast != null && tN != null ? AccessTools.Method(tCast, "Triggered", new[] { tN }) : null;
             mDgByHand = tTech != null && tN != null ? AccessTools.Method(tTech, "ByHand", new[] { tN }) : null;
             mDgStaff = tSG != null ? AccessTools.Method(tSG, "Staff", new[] { typeof(ItemDrop.ItemData) }) : null;
-            fDgNodes = tSch != null ? AccessTools.Field(tSch, "Nodes") : null;
-            fDgItemHands = tSch != null ? AccessTools.Field(tSch, "ItemHands") : null; // nur PoV 7.0.3
-            fDgNodeGem = tN != null ? AccessTools.Field(tN, "Gem") : null;
-            fDgNodeCell = tN != null ? AccessTools.Field(tN, "Cell") : null;
-            fDgNodeState = tN != null ? AccessTools.Field(tN, "State") : null;
-            fDgNodeWhy = tN != null ? AccessTools.Field(tN, "Why") : null;
-            fDgCellId = tCl != null ? AccessTools.Field(tCl, "Id") : null;
-            fDgGemDef = tGI != null ? AccessTools.Field(tGI, "Def") : null;
-            fDgGemIid = tGI != null ? AccessTools.Field(tGI, "Iid") : null;
-            fDgDefId = tDef != null ? AccessTools.Field(tDef, "Id") : null;
+            fDgNodes = tSch != null ? PovField(tSch, "Nodes") : null;
+            fDgItemHands = tSch != null ? PovField(tSch, "ItemHands") : null; // nur PoV 7.0.3
+            fDgNodeGem = tN != null ? PovField(tN, "Gem") : null;
+            fDgNodeCell = tN != null ? PovField(tN, "Cell") : null;
+            fDgNodeState = tN != null ? PovField(tN, "State") : null;
+            fDgNodeWhy = tN != null ? PovField(tN, "Why") : null;
+            fDgCellId = tCl != null ? PovField(tCl, "Id") : null;
+            fDgGemDef = tGI != null ? PovField(tGI, "Def") : null;
+            fDgGemIid = tGI != null ? PovField(tGI, "Iid") : null;
+            fDgDefId = tDef != null ? PovField(tDef, "Id") : null;
         }
 
         // Gem nicht unter den aufgeloesten Board-Knoten: liegt er in der Ablage (BoardState.Cells, z. B. home:<gem>@<uid>)?
@@ -693,7 +693,7 @@ namespace Senfdeckel.PoVGemLevels
                 {
                     Type tGP = AccessTools.TypeByName("PassiveTree.Gems.GemPlayer"), tBS = AccessTools.TypeByName("PassiveTree.Gems.BoardState");
                     mDgState = tGP != null ? AccessTools.PropertyGetter(tGP, "State") : null;
-                    fDgStateCells = tBS != null ? AccessTools.Field(tBS, "Cells") : null;
+                    fDgStateCells = tBS != null ? PovField(tBS, "Cells") : null;
                 }
                 IDictionary cells = MsGet(fDgStateCells, mDgState != null ? mDgState.Invoke(null, null) : null) as IDictionary;
                 string iid = "i:" + uid + ":" + ownId;
@@ -805,7 +805,7 @@ namespace Senfdeckel.PoVGemLevels
             {
                 if (mAltMadeBy == null && tAlt != null) mAltMadeBy = AccessTools.Method(tAlt, "MadeBy", new[] { typeof(Attack) });
                 object p = mAltMadeBy != null ? mAltMadeBy.Invoke(null, new object[] { a }) : null;
-                if (p != null) { if (fProvId == null) fProvId = p.GetType().GetField("Id"); prov = fProvId != null ? (string)fProvId.GetValue(p) : "?"; }
+                if (p != null) { if (fProvId == null) fProvId = PovField(p.GetType(), "Id"); prov = fProvId != null ? (string)fProvId.GetValue(p) : "?"; }
                 object sp = mSsOfAttack != null ? mSsOfAttack.Invoke(null, new object[] { a }) : null;
                 if (sp != null) spell = (string)fSpId.GetValue(sp);
             }

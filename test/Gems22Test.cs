@@ -445,7 +445,7 @@ public static class Gems22Test
 
     static string PovTag(string pov)
     {
-        foreach (string v in new[] { "7.2.1", "7.2.0", "7.1.2", "7.1.1", "7.1.0", "7.0.3" }) if (pov.Contains(v)) return v; // 2.2.1: 7.2.x
+        foreach (string v in new[] { "7.3.0", "7.2.1", "7.2.0", "7.1.2", "7.1.1", "7.1.0", "7.0.3" }) if (pov.Contains(v)) return v; // 2.2.1: 7.2.x
         return "7.0.2 (live)";
     }
 

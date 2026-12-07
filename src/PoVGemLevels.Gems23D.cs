@@ -286,7 +286,7 @@ namespace Senfdeckel.PoVGemLevels
                     if (mImmobilize == null) failed.Add("PoV Immobilize.Apply fehlt (Gleipnir Snare haelt nicht fest, sie verlangsamt nur)");
                     if (mOpenWound == null) failed.Add("PoV Combat.OpenWound fehlt (Gleipnir Snare ohne Blutung)");
                     MethodInfo mSpeed = AccessTools.Method(typeof(SEMan), "ApplyStatusEffectSpeedMods");
-                    if (mSpeed == null || AccessTools.Field(typeof(SEMan), "m_character") == null)
+                    if (mSpeed == null || PovField(typeof(SEMan), "m_character") == null)
                         failed.Add("SEMan.ApplyStatusEffectSpeedMods fehlt (Gleipnir Snare verlangsamt Bosse nicht)");
                     else Try(failed, "SEMan.ApplyStatusEffectSpeedMods (Gleipnir Snare)", delegate { harmony.Patch(mSpeed, null, Hm("SnareSlowPostfix")); });
                 }
@@ -295,8 +295,8 @@ namespace Senfdeckel.PoVGemLevels
             {
                 MethodInfo mUpdTarget = AccessTools.Method(typeof(MonsterAI), "UpdateTarget");
                 mSetAlerted = AccessTools.Method(typeof(MonsterAI), "SetAlerted", new[] { typeof(bool) });
-                if (mUpdTarget == null || AccessTools.Field(typeof(MonsterAI), "m_targetCreature") == null || AccessTools.Field(typeof(MonsterAI), "m_targetStatic") == null ||
-                    AccessTools.Field(typeof(MonsterAI), "m_updateTargetTimer") == null || AccessTools.Field(typeof(BaseAI), "m_character") == null)
+                if (mUpdTarget == null || PovField(typeof(MonsterAI), "m_targetCreature") == null || PovField(typeof(MonsterAI), "m_targetStatic") == null ||
+                    PovField(typeof(MonsterAI), "m_updateTargetTimer") == null || PovField(typeof(BaseAI), "m_character") == null)
                     failed.Add("MonsterAI.UpdateTarget/m_targetStatic fehlt (Nithing Pole zieht keine Gegner auf sich)");
                 else Try(failed, "MonsterAI.UpdateTarget (Nithing Pole)", delegate { harmony.Patch(mUpdTarget, Hm("PoleTargetPrefix")); });
                 if (mEnemiesNear == null) failed.Add("GemRuntime.EnemiesNear fehlt (Nithing Pole zaehlt keine Gegner)");
@@ -308,7 +308,7 @@ namespace Senfdeckel.PoVGemLevels
                 // nachsehen, ob es sie gibt. Zur Laufzeit gilt TriggersOn.
                 Type tEv = AccessTools.TypeByName("PassiveTree.Gems.GemEvent"), tRt = AccessTools.TypeByName("PassiveTree.Gems.GemRuntime");
                 bool fire = tEv != null && tRt != null && AccessTools.Method(tRt, "Fire", new[] { tEv }) != null;
-                foreach (string n in new[] { "Kind", "Custom", "Target", "Pos", "Weapon", "Boss", "Action" }) if (fire && AccessTools.Field(tEv, n) == null) fire = false;
+                foreach (string n in new[] { "Kind", "Custom", "Target", "Pos", "Weapon", "Boss", "Action" }) if (fire && PovField(tEv, n) == null) fire = false;
                 if (!fire || mSchemeGet == null || fSchemeNodes == null || fNodeState == null || mEnemiesNear == null || mDamage == null)
                 {
                     failed.Add("GemRuntime.Fire/GemEvent/GemScheme oder Character.Damage fehlt (Runestone ohne Wirkung)");
@@ -352,7 +352,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             try
             {
-                FieldInfo fDraw = AccessTools.Field(tGemDef, "Drawbacks"), fFixed = AccessTools.Field(tGemDef, "Fixed");
+                FieldInfo fDraw = PovField(tGemDef, "Drawbacks"), fFixed = PovField(tGemDef, "Fixed");
                 if (fDraw != null && fDraw.FieldType == typeof(HashSet<string>))
                 {
                     var draw = fDraw.GetValue(def) as HashSet<string>;

@@ -174,7 +174,7 @@ namespace Senfdeckel.PoVGemLevels
             else failed.Add("PoV Marksman.Rain.RainFall oder Projectile.OnHit fehlt (Hail of Shafts kopiert auch Arrow-Rain-Pfeile)");
             if (tEvent != null)
             {
-                fEvShotPrefab = AccessTools.Field(tEvent, "ShotPrefab");
+                fEvShotPrefab = PovField(tEvent, "ShotPrefab");
                 if (fEvShotPrefab != null && fEvShotPrefab.FieldType != typeof(string)) fEvShotPrefab = null;
             }
             // 2.0.0: Ueberladungen ueber die Parametertypen festgelegt (PoV 7)

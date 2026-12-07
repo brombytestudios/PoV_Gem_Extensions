@@ -198,11 +198,24 @@ namespace Senfdeckel.PoVGemLevels
             b.spriteState = ss;
         }
 
+        // 2.3.4 (Client-Log des Nutzers, Version 2.0.0, 07.12.2026: 7980 Unity-Warnungen "The character used for Ellipsis is not available
+        // in font asset [SeneaLUI Alegreya-SemiBold.ttf]"): PoVs Label-Fabrik (GemCutWindow.Label) setzt fuer jeden Text den Ueberlauf
+        // "Ellipsis". SeneaLs Schriften haben das Zeichen U+2026 nicht; TextMeshPro schaltet dann je Text beim ersten Setzen auf
+        // "Truncate" und schreibt eine Warnung (TextMeshProUGUI.SetArraySizes). Reiter, Trefferzahl, Chips und "Clear filters" entstehen
+        // bei jedem Neuzeichnen neu: 35 Warnungen je Oeffnen, Reiter, Chip und Suchbuchstabe. Darum bekommt ein Text mit SeneaLs
+        // Schrift gleich "Truncate": dasselbe Bild wie bisher, ohne Warnung. Jede Schriftzuweisung des Fensters laeuft hier durch.
+        static void CwSkinFont(TMP_Text t, TMP_FontAsset f)
+        {
+            if (t == null || f == null) return;
+            t.font = f;
+            if (t.overflowMode == TextOverflowModes.Ellipsis) t.overflowMode = TextOverflowModes.Truncate;
+        }
+
         static void CwSkinText(TMP_Text t, int kind)
         {
             if (!cwThemed || t == null) return;
             TMP_FontAsset f;
-            if (cwSkinFonts.TryGetValue(CutSkin.FontOf(kind), out f)) t.font = f;
+            if (cwSkinFonts.TryGetValue(CutSkin.FontOf(kind), out f)) CwSkinFont(t, f);
             t.color = CwSkinColor(CutSkin.ColorOf(kind), t.color);
         }
 
@@ -220,7 +233,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (label != null)
                 {
                     TMP_FontAsset f;
-                    if (cwSkinFonts.TryGetValue(el == CutSkin.El.Tile ? "Body" : "Strong", out f)) label.font = f;
+                    if (cwSkinFonts.TryGetValue(el == CutSkin.El.Tile ? "Body" : "Strong", out f)) CwSkinFont(label, f);
                     label.color = el == CutSkin.El.Primary ? CwSkinColor("OnPrimary", Color.white) : CwSkinColor("Text", label.color);
                 }
             }
@@ -248,9 +261,9 @@ namespace Senfdeckel.PoVGemLevels
                 if (CwSkinImage(img, "Field")) CwSkinHover(f, "FieldFocus");
                 TMP_FontAsset body;
                 bool hasBody = cwSkinFonts.TryGetValue("Body", out body);
-                if (f.textComponent != null) { if (hasBody) f.textComponent.font = body; f.textComponent.color = CwSkinColor("Text", f.textComponent.color); }
+                if (f.textComponent != null) { if (hasBody) CwSkinFont(f.textComponent, body); f.textComponent.color = CwSkinColor("Text", f.textComponent.color); }
                 var ph = f.placeholder as TMP_Text;
-                if (ph != null) { if (hasBody) ph.font = body; ph.color = CwSkinColor("Muted", ph.color); }
+                if (ph != null) { if (hasBody) CwSkinFont(ph, body); ph.color = CwSkinColor("Muted", ph.color); }
             }
             catch (Exception e) { WarnSkin(e); }
         }

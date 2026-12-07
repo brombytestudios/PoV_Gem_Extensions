@@ -390,9 +390,13 @@ public static class CutWindowTest
         var spells = m.GetType("PassiveTree.Gems.SpellGems");
         var mayCast = spells.Methods.FirstOrDefault(x => x.Name == "MayCast"); var anyW = spells.Methods.FirstOrDefault(x => x.Name == "AnyWeapon" && x.IsStatic && x.Parameters.Count == 1);
         var staff = spells.Methods.FirstOrDefault(x => x.Name == "Staff" && x.Parameters.Count == 1);
-        Ok(mayCast != null && anyW != null && staff != null && Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Staff") &&
+        // 2.3.5: ab PoV 7.3.0 ruft MayCast SpellGems.Caster (Stab oder Zepter); GE zeigt fuer Zepter noch keinen Waffen-Chip (spaeterer Umfang)
+        var caster = spells.Methods.FirstOrDefault(x => x.Name == "Caster" && x.Parameters.Count == 1);
+        bool viaCaster = caster != null && mayCast != null && Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Caster") &&
+                         Seq(caster, "call:SpellGems::Staff", "call:SpellGems::Sceptre");
+        Ok(mayCast != null && anyW != null && staff != null && (viaCaster || Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Staff")) &&
            Seq(staff, "ldfld:WeaponProfile::Kind", "ldc.i4.s:10", "sub", "ldc.i4.1", "bgt") && def.Fields.Any(f => f.Name == "CastWith" && f.FieldType.IsArray),
-           ver + ": Spells von Hand: MayCast = jede Waffe (AnyWeapon) oder ein Stab (WeaponKind 10/11); GemDef.CastWith ist ein Feld");
+           ver + ": Spells von Hand: MayCast = jede Waffe (AnyWeapon) oder ein Stab (WeaponKind 10/11)" + (viaCaster ? " oder ein Zepter (SpellGems.Caster)" : "") + "; GemDef.CastWith ist ein Feld");
         var hay = w.Methods.FirstOrDefault(x => x.Name == "HayOf"); var matches = w.Methods.FirstOrDefault(x => x.Name == "Matches"); var wordsM = w.Methods.FirstOrDefault(x => x.Name == "Words");
         Ok(hay != null && Seq(hay, "call:GemCatalog::Name", "call:GemCatalog::RoleLabel", "call:GemCatalog::TagWords", "call:GemCatalog::Describe", "ldfld:GemDef::Text", "call:Wiki::FoldSearch") &&
            matches != null && Seq(matches, "ldc.i4.4", "IndexOf") && wordsM != null && Seq(wordsM, "call:Wiki::FoldSearch", "Split"),

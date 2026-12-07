@@ -300,25 +300,25 @@ namespace Senfdeckel.PoVGemLevels
             if (mAnimSpeedOf != null && (!mAnimSpeedOf.IsStatic || mAnimSpeedOf.ReturnType != typeof(float))) mAnimSpeedOf = null;
             if (tNet != null) mHasStatus = AccessTools.Method(tNet, "Has", new[] { typeof(Character), typeof(int) });
             if (mHasStatus != null && (!mHasStatus.IsStatic || mHasStatus.ReturnType != typeof(bool))) mHasStatus = null;
-            fChainNow = AccessTools.Field(typeof(Attack), "m_currentAttackCainLevel");
+            fChainNow = PovField(typeof(Attack), "m_currentAttackCainLevel");
             if (fChainNow != null && fChainNow.FieldType != typeof(int)) fChainNow = null;
-            fAttackWeapon = AccessTools.Field(typeof(Attack), "m_weapon");
-            fAttackChar = AccessTools.Field(typeof(Attack), "m_character");
-            fDrawTime = AccessTools.Field(typeof(Humanoid), "m_attackDrawTime");
+            fAttackWeapon = PovField(typeof(Attack), "m_weapon");
+            fAttackChar = PovField(typeof(Attack), "m_character");
+            fDrawTime = PovField(typeof(Humanoid), "m_attackDrawTime");
             if (fDrawTime != null && fDrawTime.FieldType != typeof(float)) fDrawTime = null;
-            fZanim = AccessTools.Field(typeof(Character), "m_zanim");
-            fQueuedSecond = AccessTools.Field(typeof(Player), "m_queuedSecondAttackTimer");
+            fZanim = PovField(typeof(Character), "m_zanim");
+            fQueuedSecond = PovField(typeof(Player), "m_queuedSecondAttackTimer");
             if (fQueuedSecond != null && fQueuedSecond.FieldType != typeof(float)) fQueuedSecond = null;
-            fSecondaryNow = AccessTools.Field(typeof(Character), "m_secondaryAttack");
+            fSecondaryNow = PovField(typeof(Character), "m_secondaryAttack");
             if (fSecondaryNow != null && fSecondaryNow.FieldType != typeof(bool)) fSecondaryNow = null;
-            fRandomSpawn = AccessTools.Field(typeof(Projectile), "m_randomSpawnOnHit");
+            fRandomSpawn = PovField(typeof(Projectile), "m_randomSpawnOnHit");
             G23CRt.solidMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "vehicle");
 
             if (techCOn)
             {
                 // Welche Waffe: PoV fragt sonst nur die Waffenart aus den Chips (Keule), nicht den Griff (Zweihand, Einhand)
                 Type tGemDef = AccessTools.TypeByName("PassiveTree.Gems.GemDef");
-                FieldInfo fApplies = tGemDef != null ? AccessTools.Field(tGemDef, "TechApplies") : null;
+                FieldInfo fApplies = tGemDef != null ? PovField(tGemDef, "TechApplies") : null;
                 if (fApplies != null && fApplies.FieldType == typeof(Func<Player, ItemDrop.ItemData, bool>))
                     foreach (string id in TechCIds)
                     {

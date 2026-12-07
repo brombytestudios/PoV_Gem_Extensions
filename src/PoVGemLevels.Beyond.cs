@@ -40,13 +40,13 @@ namespace Senfdeckel.PoVGemLevels
             if (tCat == null || tOffer == null || tDefs == null) return beyondState; // Beyond fehlt: nichts zu tun
             string ver = "?";
             Type tPlugin = AccessTools.TypeByName("Beyond.Plugin.BeyondPlugin");
-            FieldInfo fVer = tPlugin != null ? AccessTools.Field(tPlugin, "PluginVersion") : null;
+            FieldInfo fVer = tPlugin != null ? PovField(tPlugin, "PluginVersion") : null;
             if (fVer != null) { try { ver = fVer.GetValue(null) as string ?? "?"; } catch (Exception) { } }
-            fBeyondOffers = AccessTools.Field(tCat, "Offers");
-            fOfferPrefab = AccessTools.Field(tOffer, "<Prefab>k__BackingField");
-            fOfferName = AccessTools.Field(tOffer, "_displayName");
-            fOfferRequest = AccessTools.Field(tOffer, "<Request>k__BackingField");
-            fOfferStock = AccessTools.Field(tOffer, "<StockIdentity>k__BackingField");
+            fBeyondOffers = PovField(tCat, "Offers");
+            fOfferPrefab = PovField(tOffer, "<Prefab>k__BackingField");
+            fOfferName = PovField(tOffer, "_displayName");
+            fOfferRequest = PovField(tOffer, "<Request>k__BackingField");
+            fOfferStock = PovField(tOffer, "<StockIdentity>k__BackingField");
             mCloneObj = AccessTools.Method(typeof(object), "MemberwiseClone");
             MethodInfo mCategory = AccessTools.Method(tDefs, "CategoryForPrefab", new[] { typeof(string) });
             mSupplyFloor = AccessTools.Method(tDefs, "SupplyProgressionFloor", new[] { typeof(string) });
@@ -84,7 +84,7 @@ namespace Senfdeckel.PoVGemLevels
             {
                 object roc = fBeyondOffers.GetValue(null);
                 if (roc == null) return;
-                if (fRocList == null) fRocList = AccessTools.Field(roc.GetType(), "list") ?? AccessTools.Field(roc.GetType(), "items");
+                if (fRocList == null) fRocList = PovField(roc.GetType(), "list") ?? PovField(roc.GetType(), "items");
                 var inner = fRocList != null ? fRocList.GetValue(roc) as IList : null;
                 if (inner == null) { log.LogWarning("Beyond: Angebotsliste nicht lesbar, Uncut Aura Gem fehlt im Haendler."); return; }
                 Type tOffer = fOfferPrefab.DeclaringType;

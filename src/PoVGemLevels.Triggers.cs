@@ -149,12 +149,14 @@ namespace Senfdeckel.PoVGemLevels
             Type tCat = PoVGemLevelsPlugin.tCat;
             tTrigEvent = AccessTools.TypeByName("PassiveTree.Gems.TriggerEvent");
             mCatT = AccessTools.Method(tCat, "T");
-            fDefTags = AccessTools.Field(tGemDef, "Tags");
-            fDefCustomEvent = AccessTools.Field(tGemDef, "CustomEvent"); // 2.0.0
-            if (mCatT == null || tTrigEvent == null || tCtx == null || fDefTags == null || fDefCustomEvent == null ||
-                !Enum.IsDefined(tTrigEvent, EvCustom))
+            fDefTags = PovField(tGemDef, "Tags"); // 2.3.5: Feld (bis PoV 7.2.1) oder Property (ab 7.3.0)
+            fDefCustomEvent = PovField(tGemDef, "CustomEvent"); // 2.0.0
+            triggerMissing = TriggerBindMissing();
+            if (triggerMissing != null)
             {
-                log.LogWarning("Trigger bleiben aus: GemCatalog.T/TriggerEvent.Custom/GemDef.CustomEvent fehlt in PoV.");
+                // 2.3.5: laut und genau. Ohne die Defs verwirft PoV die Trigger-Gems der Spieler beim Laden.
+                log.LogError("TRIGGER-GEMS FEHLEN: keiner der " + Triggers.Length + " Trigger-Gems wird angelegt, in PoV fehlt: " + triggerMissing +
+                             ". PoV verwirft diese Gems beim Laden. Diesen Stand nicht mit echten Charakteren betreiben.");
                 return;
             }
             foreach (TriggerSpec t in Triggers)
@@ -183,6 +185,22 @@ namespace Senfdeckel.PoVGemLevels
                 }
                 catch (Exception e) { Fail("Trigger " + t.Id, e); }
             }
+        }
+
+        // 2.3.5: Was der Trigger-Anlage in PoV fehlt (null = nichts). Eigene Methode, damit Startmeldung und Offline-Test
+        // (Pov730Test) dieselbe Pruefung nutzen. GE 2.3.4 nannte hier GemDef.Tags nicht, obwohl genau das unter 7.3.0 fehlte.
+        static string triggerMissing;
+        static string TriggerBindMissing()
+        {
+            var miss = new List<string>();
+            if (mCatT == null) miss.Add("GemCatalog.T");
+            if (tTrigEvent == null) miss.Add("TriggerEvent");
+            else if (!Enum.IsDefined(tTrigEvent, EvCustom)) miss.Add("TriggerEvent.Custom");
+            if (tCtx == null) miss.Add("Ctx");
+            if (fDefTags == null) miss.Add("GemDef.Tags");
+            else if (fDefTags is PropField && ((PropField)fDefTags).Setter == null) miss.Add("GemDef.Tags (Property ohne Setter)");
+            if (fDefCustomEvent == null) miss.Add("GemDef.CustomEvent");
+            return miss.Count == 0 ? null : string.Join(", ", miss.ToArray());
         }
 
         // ---------------------------------------------------------------- Ereignis bauen und an PoVs Fire geben
@@ -492,13 +510,13 @@ namespace Senfdeckel.PoVGemLevels
             tEvent = AccessTools.TypeByName("PassiveTree.Gems.GemEvent");
             if (tEvent != null)
             {
-                fEvKind = AccessTools.Field(tEvent, "Kind");
-                fEvCustom = AccessTools.Field(tEvent, "Custom"); // 2.0.0
-                fEvAttacker = AccessTools.Field(tEvent, "Attacker");
-                fEvCrit = AccessTools.Field(tEvent, "Crit");
-                fEvBoss = AccessTools.Field(tEvent, "Boss");
-                fEvDeathMaxHp = AccessTools.Field(tEvent, "DeathMaxHp");
-                fEvAction = AccessTools.Field(tEvent, "Action");
+                fEvKind = PovField(tEvent, "Kind");
+                fEvCustom = PovField(tEvent, "Custom"); // 2.0.0
+                fEvAttacker = PovField(tEvent, "Attacker");
+                fEvCrit = PovField(tEvent, "Crit");
+                fEvBoss = PovField(tEvent, "Boss");
+                fEvDeathMaxHp = PovField(tEvent, "DeathMaxHp");
+                fEvAction = PovField(tEvent, "Action");
             }
             if (tRuntime != null) mFire = AccessTools.Method(tRuntime, "Fire", new[] { tEvent });
             Type tNet = AccessTools.TypeByName("PassiveTree.DamageNet");
@@ -506,8 +524,8 @@ namespace Senfdeckel.PoVGemLevels
             Type tCombat = AccessTools.TypeByName("PassiveTree.Combat");
             Type tEcho = tCombat != null ? tCombat.GetNestedType("Echo", BindingFlags.Public | BindingFlags.NonPublic) : null;
             if (tEcho != null) mEchoIs = AccessTools.Method(tEcho, "Is", new[] { typeof(HitData) });
-            fLastHit = AccessTools.Field(typeof(Character), "m_lastHit");
-            fBackstab = AccessTools.Field(typeof(Character), "m_backstabTime");
+            fLastHit = PovField(typeof(Character), "m_lastHit");
+            fBackstab = PovField(typeof(Character), "m_backstabTime");
             if (fBackstab != null && fBackstab.FieldType != typeof(float)) fBackstab = null;
             castMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "character", "character_net", "vehicle");
             bool core = mFire != null && fEvKind != null && fEvCustom != null && fEvAttacker != null && fEvCrit != null && fEvBoss != null &&

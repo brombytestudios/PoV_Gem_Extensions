@@ -111,8 +111,8 @@ namespace Senfdeckel.PoVGemLevels
             mNowWorking1 = AccessTools.Method(tLevels, "Working", new[] { tGemInstance });
             mNowWorks = AccessTools.PropertyGetter(tNode, "Works");
             mNowNodeRank = AccessTools.PropertyGetter(tNode, "Rank");
-            fNowGiDef = AccessTools.Field(tGemInstance, "Def");
-            fNowGiRank = AccessTools.Field(tGemInstance, "Rank");
+            fNowGiDef = PovField(tGemInstance, "Def");
+            fNowGiRank = PovField(tGemInstance, "Rank");
             // optional: Anteil von Baum und Ausruestung an der Aura-Wirkung (Auras.Strength(GemCast.S), ohne die Supports der Reihe)
             mNowAurasStrength = tAurasCore != null && tStatSet != null ? AccessTools.Method(tAurasCore, "Strength", new[] { tStatSet }) : null;
             mNowCastS = tCast != null ? AccessTools.PropertyGetter(tCast, "S") : null;

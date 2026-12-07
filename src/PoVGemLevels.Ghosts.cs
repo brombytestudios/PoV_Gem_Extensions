@@ -672,7 +672,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (mApiMakeEthereal != null && mApiMakeEthereal.ReturnType != typeof(bool)) mApiMakeEthereal = null;
                 if (mApiEtherealShare != null && mApiEtherealShare.ReturnType != typeof(float)) mApiEtherealShare = null;
             }
-            fProjOriginalHit = AccessTools.Field(typeof(Projectile), "m_originalHitData");
+            fProjOriginalHit = PovField(typeof(Projectile), "m_originalHitData");
             if (fProjOriginalHit != null && fProjOriginalHit.FieldType != typeof(HitData)) fProjOriginalHit = null;
             bool ethereal = mApiMakeEthereal != null && mApiEtherealShare != null && mApiEtherealLook != null && fProjOriginalHit != null;
             if (!ethereal) { failed.Add("Valheiman.Api.Projectiles (MakeEthereal/EtherealLook/EtherealShare) oder Projectile.m_originalHitData fehlt (Geisterwaffen nicht aetherisch)"); mApiMakeEthereal = null; mApiEtherealLook = null; }

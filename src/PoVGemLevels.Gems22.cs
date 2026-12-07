@@ -257,14 +257,14 @@ namespace Senfdeckel.PoVGemLevels
                 mHandIsFists = AccessTools.Method(tHand, "IsFists", new[] { typeof(ItemDrop.ItemData) });
             }
             if (tAltT != null && mAltMadeBy == null) mAltMadeBy = AccessTools.Method(tAltT, "MadeBy", new[] { typeof(Attack) });
-            if (tProv != null) { fProvId = AccessTools.Field(tProv, "Id"); fProvAnimSpeed = AccessTools.Field(tProv, "AnimSpeed"); }
+            if (tProv != null) { fProvId = PovField(tProv, "Id"); fProvAnimSpeed = PovField(tProv, "AnimSpeed"); }
             if (tTech != null && tProv != null) mNodeOfAttack = AccessTools.Method(tTech, "NodeOfAttack", new[] { typeof(Attack), tProv, typeof(ItemDrop.ItemData) });
             if (tCost != null)
             {
                 if (tNodeT != null) mCostOfNode = AccessTools.Method(tCost, "Of", new[] { tNodeT });
                 mCostOfAttack = AccessTools.Method(tCost, "OfAttack", new[] { typeof(Attack), typeof(ItemDrop.ItemData), typeof(bool) });
             }
-            fCurAttack = AccessTools.Field(typeof(Humanoid), "m_currentAttack");
+            fCurAttack = PovField(typeof(Humanoid), "m_currentAttack");
 
             // Angriffe: Provider wie PoVs Final Palm
             int provs = 0;
@@ -694,7 +694,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             try
             {
-                if (G22Rt.fPushForce == null) G22Rt.fPushForce = AccessTools.Field(typeof(Character), "m_pushForce");
+                if (G22Rt.fPushForce == null) G22Rt.fPushForce = PovField(typeof(Character), "m_pushForce");
                 if (c == null || G22Rt.fPushForce == null) return false;
                 dir.y = 0f;
                 if (dir.sqrMagnitude < 0.0001f || !(force > 0f)) return true;

@@ -86,6 +86,7 @@ public static class PovSystemTest
         Ok(cap.Contains(Plugin + "::XpRank") && !cap.Contains(Plugin + "::EffRank"), "SetCap (Kapazitaet) nutzt XpRank, nicht EffRank: Baum-Level kosten nichts");
         Ok(!LoadsConst(dll, "WorkingPostfix", 5), "WorkingPostfix ohne Rang-5-Sperre (Baum-Bonus auch unter Rang 5)");
         HashSet<string> tip = AllCalls(dll, "RowsPostfix"), item = AllCalls(dll, "EffRankOfItem");
+        tip.UnionWith(AllCalls(dll, "LevelLine")); // 2.3.6: die Level-Zeile steht in einer eigenen Funktion (auch fuer PoVs Gem-Karte)
         Ok(tip.Contains(Plugin + "::TreeBonus") && item.Contains(Plugin + "::TreeBonus"), "Tooltip und Item-Rang zeigen den Baum-Bonus");
         HashSet<string> init = Strings(dll, "InitEffects");
         Ok(init.Contains("PassiveTree.Gems.GemLevels") && init.Contains("ChipsOf") && init.Contains("GemLevel") && init.Contains("PassiveTree.StatSet"),

@@ -195,10 +195,10 @@ public static class Gems23Test
         int stands = 0;
         foreach (string pov in povs)
         {
-            if (!pov.Contains("7.2.")) continue;
+            if (!(pov.Contains("7.2.") || pov.Contains("7.3."))) continue;
             stands++;
             var m = ModuleDefinition.ReadModule(pov);
-            string v = "PoV " + (pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
+            string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
             Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
             Func<string, string, MethodDefinition> PM = (t, n) => { var td = T(t); return td != null ? td.Methods.FirstOrDefault(x => x.Name == n) : null; };
             Func<MethodDefinition, string> Sig = md => md == null ? "FEHLT" : md.ReturnType.Name + " " + md.Name + "(" + string.Join(", ", md.Parameters.Select(x => x.ParameterType.Name + " " + x.Name)) + ")";
@@ -265,7 +265,7 @@ public static class Gems23Test
             var wrong = cues.Where(c => EV(cue, c.Key) != c.Value).Select(c => c.Key).ToList();
             Ok(wrong.Count == 0, v + ": WaveFx.Cue-Zahlen der genutzten Effekte" + (wrong.Count > 0 ? " (anders: " + string.Join(",", wrong) + ")" : ""));
         }
-        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => x.Contains("7.2.")), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3."))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
 
         string managed = dirs.Select(d => Path.Combine(d, "assembly_valheim.dll")).FirstOrDefault(File.Exists);
         Ok(managed != null, "assembly_valheim.dll gefunden");
@@ -383,7 +383,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
                 var reach = T("PassiveTree.AreaReach") != null ? T("PassiveTree.AreaReach").Methods.FirstOrDefault(x => x.Name == "Reaches" && x.Parameters.Count == 3) : null;
                 Ok(reach != null && reach.IsStatic && reach.ReturnType.Name == "Boolean" && reach.Parameters[0].ParameterType.Name == "Vector3" &&
@@ -431,7 +431,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
                 var stat = T("PassiveTree.Stat");
                 Func<string, long> SV = n => { var f = stat != null ? stat.Fields.FirstOrDefault(x => x.Name == n) : null; return f != null && f.HasConstant ? Convert.ToInt64(f.Constant) : -1; };
@@ -481,7 +481,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
                 var kinds = T("PassiveTree.HitKinds"); var crit = T("PassiveTree.CriticalHits"); var prof = T("PassiveTree.WeaponProfile"); var tag = T("PassiveTree.HitTag");
                 Func<TypeDefinition, string, MethodDefinition> One = (t, n) => t != null ? t.Methods.FirstOrDefault(x => x.Name == n && x.IsStatic && x.Parameters.Count == 1 && x.Parameters[0].ParameterType.Name == "HitData") : null;
@@ -493,6 +493,55 @@ public static class Gems23Test
                 Ok(isMelee != null && Has(isMelee, "HitKinds::IsAttackHit") && Has(isMelee, "HitData::m_ranged") && Has(isMelee, "CriticalHits::IsProjectile") &&
                    Has(isMelee, "WeaponProfile::Combat") && Has(isMelee, "ldc.i4 1040") && TV("Area") == 16 && TV("Blast") == 1024,
                    v + ": IsMeleeAttackHit = Angriffstreffer, nicht Fernkampf, kein Geschoss, Waffenprofil Nahkampf, nicht Area (16) oder Blast (1024); die eigene Regel laesst nur das Waffenprofil weg");
+            }
+        }
+
+        // ------------------------------------------------------------ 8) 2.3.4: Schleiffenster ohne Ellipsis-Warnungen
+        if (new Version(ver) >= new Version(2, 3, 4))
+        {
+            // jede Schriftzuweisung des Fensters laeuft ueber CwSkinFont; dort wird aus "Ellipsis" (1) gleich "Truncate" (3)
+            var all8 = new List<TypeDefinition>();
+            Action<TypeDefinition> walk = null;
+            walk = t => { all8.Add(t); foreach (var n in t.NestedTypes) walk(n); };
+            foreach (var t in pm.Types) walk(t);
+            var allM = all8.SelectMany(t => t.Methods).Where(x => x.HasBody).ToList();
+            var fontSetters = allM.Where(x => Has(x, "TMP_Text::set_font(")).Select(x => x.Name).Distinct().ToList();
+            var overSetters = allM.Where(x => Has(x, "::set_overflowMode(")).Select(x => x.Name).Distinct().OrderBy(x => x).ToList();
+            MethodDefinition sf = allM.FirstOrDefault(x => x.Name == "CwSkinFont"), one = allM.FirstOrDefault(x => x.Name == "CwOneLine");
+            Ok(fontSetters.SequenceEqual(new[] { "CwSkinFont" }) && sf != null && Seq(sf, "TMP_Text::set_font(", "TMP_Text::get_overflowMode(", 3) &&
+               Seq(sf, "get_overflowMode", "ldc.i4.1", 1) && Seq(sf, "ldc.i4.3", "::set_overflowMode(", 1) && !Seq(sf, "ldc.i4.1", "::set_overflowMode(", 1),
+               "CwSkinFont: einzige Stelle, die eine Schrift setzt (" + string.Join(", ", fontSetters) + "); steht der Text auf Ellipsis, bekommt er Truncate");
+            Ok(Count(allM.FirstOrDefault(x => x.Name == "CwSkinText"), "::CwSkinFont(") == 1 && Count(allM.FirstOrDefault(x => x.Name == "CwSkinButton"), "::CwSkinFont(") == 1 &&
+               Count(allM.FirstOrDefault(x => x.Name == "CwSkinField"), "::CwSkinFont(") == 2,
+               "Texte (CwSkinText), Knoepfe (CwSkinButton) und das Suchfeld mit Platzhalter (CwSkinField) nehmen die Schrift ueber CwSkinFont");
+            Ok(overSetters.SequenceEqual(new[] { "CwOneLine", "CwSkinFont" }) && one != null && Has(one, "::cwThemed") && Has(one, "ldc.i4.3") && Has(one, "ldc.i4.1") &&
+               Has(one, "set_enableAutoSizing") && Has(one, "set_fontSizeMin"),
+               "CwOneLine: Text schrumpft (Auto-Groesse); Ueberlauf im SeneaL-Look Truncate, im Holz-Look wie bisher Ellipsis; sonst setzt nichts den Ueberlauf (" +
+               string.Join(", ", overSetters) + ")");
+            var users = allM.Where(x => Has(x, "::CwOneLine(")).Select(x => x.Name).Distinct().OrderBy(x => x).ToList();
+            Ok(users.SequenceEqual(new[] { "CwChip", "CwDrawFilters", "CwTabBtn" }), "CwOneLine gilt fuer Reiter, Chips und 'Clear filters' (" + string.Join(", ", users) + ")");
+            // Beleg: PoVs Label-Fabrik des Schleiffensters setzt fuer jeden Text Ellipsis (1)
+            foreach (string pov in povs)
+            {
+                var m = ModuleDefinition.ReadModule(pov);
+                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                var cwT = m.GetTypes().FirstOrDefault(x => x.FullName == "PassiveTree.Gems.GemCutWindow");
+                var lab = cwT != null ? cwT.Methods.FirstOrDefault(x => x.Name == "Label" && x.IsStatic) : null;
+                Ok(lab != null && Seq(lab, "ldc.i4.1", "TMP_Text::set_overflowMode(", 1), v + ": GemCutWindow.Label setzt den Ueberlauf jedes Textes auf Ellipsis (darum warnt auch die Trefferzahl, nicht nur CwOneLine)");
+            }
+            // Beleg: TextMeshPro schaltet bei fehlendem Zeichen je Text auf Truncate (3) und warnt
+            string tmpDll = dirs.Select(d => Path.Combine(d, "Unity.TextMeshPro.dll")).FirstOrDefault(File.Exists);
+            if (tmpDll == null) Console.WriteLine("  Hinweis: Unity.TextMeshPro.dll nicht in den Suchordnern, Beleg zu TextMeshPro nicht geprueft");
+            else
+            {
+                var tm = ModuleDefinition.ReadModule(tmpDll);
+                var ugui = tm.GetTypes().FirstOrDefault(x => x.FullName == "TMPro.TextMeshProUGUI");
+                var sa = ugui != null ? ugui.Methods.FirstOrDefault(x => x.Name == "SetArraySizes") : null;
+                var modes = tm.GetTypes().FirstOrDefault(x => x.FullName == "TMPro.TextOverflowModes");
+                Func<string, long> MV = n => { var f = modes != null ? modes.Fields.FirstOrDefault(x => x.Name == n) : null; return f != null && f.HasConstant ? Convert.ToInt64(f.Constant) : -1; };
+                Ok(sa != null && Has(sa, "The character used for Ellipsis is not available in font asset [") && Seq(sa, "ldc.i4.3", "TMP_Text::m_overflowMode", 2) &&
+                   Has(sa, "Debug::LogWarning") && MV("Ellipsis") == 1 && MV("Truncate") == 3,
+                   "TextMeshProUGUI.SetArraySizes: fehlt das Zeichen, schaltet TMP den Text auf Truncate (3) und warnt einmal je Text (" + Path.GetFileName(Path.GetDirectoryName(tmpDll)) + ")");
             }
         }
 

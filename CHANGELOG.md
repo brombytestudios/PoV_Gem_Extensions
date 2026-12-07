@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.6 (2026-12-07)
+- For Path of Valheiman 7.3.0. **If you use PoV 7.3.0, you need this version: never run PoV 7.3.0 with 2.3.3 or older** (see 2.3.5). The same file is built for PoV 7.2.1 too; there 2.3.6 was only checked offline.
+- Aura reserve on PoV 7.3.0: every linked support raises the fixed Eitr reserve by PoV's share (20% by default) instead of 5 Eitr. An aura with 50 Eitr holds 60 with one support and 70 with two. The extra Eitr of Far Reach, Battle Hymn and Kindled Will is added as before. On PoV 7.2.1 nothing changes.
+- PoV 7.3.0 shows gems on a new card. The mod adds its lines there: current values "(now X)", the gold line with level and XP, and "Eitr reserve" in Eitr for auras with a fixed reserve. With Alt held: "Compatible supports (n)" under "Tags", and as which type the rest of the weapon damage counts behind "Damage types". On the card, "Compatible supports" only shows with Alt.
+- Fixed: for an aura, support or trigger above level 5, title and description in the tooltip showed the values of level 5; only the level line was right. Also fixed for the old tooltip on PoV 7.2.1.
+- Cut window on PoV 7.3.0: spells cast by hand that do not work with any weapon carry the "Scepters" chip as well as "Staves".
+
+## 2.3.5 (2026-12-07)
+- Not published on its own; included in 2.3.6.
+- Runs on Path of Valheiman 7.3.0. PoV 7.3.0 stores a gem's tags in a different way. With 2.3.4 and older, none of the 15 trigger gems was created there (PoV then discards them from the skill board), Splintering Blow, Twin Ravens, Thread-Cutter and Starkad's Fury fitted no gem, and "spell gems with any weapon" was off.
+- At start the log has a self-check line (in German): "Selbstpruefung: Trigger 15/15, ...". If the trigger gems cannot be created, an error line starting with "TRIGGER-GEMS FEHLEN" names what is missing in PoV.
+
+## 2.3.4 (2026-12-07)
+- Not published on its own; included in 2.3.6.
+- Cut window with SeneaL UI: no more font warnings in the log. Before, every redraw of the window (opening it, a tab, a chip, each typed letter) wrote 35 Unity warnings ("The character used for Ellipsis is not available in font asset ..."). Texts that do not fit are cut off as before.
+
 ## 2.3.3 (2026-12-06)
 - Gems that look for enemies near a point or near a struck target (Splintering Blow, Ullr's Mark, Thunder Shaft and others) also reach enemies you can see yourself and, next to a struck target, enemies whose bodies touch it. Before, a neighbour without a clear line of sight from the search point was skipped.
 - Starkad's Fury: the blow of a supported melee technique now repeats even when PoV does not count it as a melee hit. One set of repeats per attack and target.

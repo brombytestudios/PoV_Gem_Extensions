@@ -198,14 +198,20 @@ namespace Senfdeckel.PoVGemLevels
                 yield return row.Key == key ? new KeyValuePair<string, string>(key, row.Value + "; " + note) : row;
         }
 
+        // 2.3.5: GemDef.Takes und GemDef.Tags (Feld bis PoV 7.2.1, Property ab 7.3.0). Eigene Methode fuer den Offline-Test (TagsTest).
+        static void BindSpellDef()
+        {
+            fDefTakes = tGemDef != null ? PovField(tGemDef, "Takes") : null;
+            if (fDefTakes != null && fDefTakes.FieldType != typeof(HitData.DamageType)) fDefTakes = null;
+            fDefTagsSp = tGemDef != null ? PovField(tGemDef, "Tags") : null;
+        }
+
         // Aus PackInit (nach InitEffects)
         static string InitSpells(Harmony harmony, List<string> failed)
         {
             Type tSpells = AccessTools.TypeByName("PassiveTree.Gems.SpellGems");
             Type tStaff = AccessTools.TypeByName("PassiveTree.Gems.StaffSpells");
-            fDefTakes = tGemDef != null ? AccessTools.Field(tGemDef, "Takes") : null;
-            if (fDefTakes != null && fDefTakes.FieldType != typeof(HitData.DamageType)) fDefTakes = null;
-            fDefTagsSp = tGemDef != null ? AccessTools.Field(tGemDef, "Tags") : null;
+            BindSpellDef();
             mSpellBase = tSpells != null && tNode != null
                 ? AccessTools.Method(tSpells, "Base", new[] { tNode, typeof(ItemDrop.ItemData), typeof(Player) }) : null;
             if (mSpellBase != null && mSpellBase.ReturnType != typeof(HitData.DamageTypes)) mSpellBase = null;
@@ -215,7 +221,8 @@ namespace Senfdeckel.PoVGemLevels
             if (mDescribe != null && mDescribe.ReturnType != typeof(string)) mDescribe = null;
             if (mSpellBase == null || mSpellKeep == null || fDefTakes == null || fDefTagsSp == null)
             {
-                failed.Add("PoV SpellGems.Base/StaffSpells.Keep/GemDef.Takes fehlt (Spell-Gems ohne passende Waffen-Arten machen weiter keinen Schaden)");
+                failed.Add("PoV " + (mSpellBase == null ? "SpellGems.Base " : "") + (mSpellKeep == null ? "StaffSpells.Keep " : "") + (fDefTakes == null ? "GemDef.Takes " : "") +
+                           (fDefTagsSp == null ? "GemDef.Tags " : "") + "fehlt (Spell-Gems ohne passende Waffen-Arten machen weiter keinen Schaden)"); // 2.3.5: genau
                 mSpellBase = null;
                 return "Spell-Gems: Umwandlung AUS";
             }

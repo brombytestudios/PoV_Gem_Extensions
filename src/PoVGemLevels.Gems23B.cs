@@ -185,7 +185,7 @@ namespace Senfdeckel.PoVGemLevels
             statCast23B = ParseStat("CastSpeedPct");
             Type tTimed = AccessTools.TypeByName("PassiveTree.TimedStatus");
             mStatusHide23B = tTimed != null ? AccessTools.Method(tTimed, "Hide", new[] { typeof(string) }) : null;
-            if (fLastHit == null) fLastHit = AccessTools.Field(typeof(Character), "m_lastHit"); // sonst erst mit den Triggern gebunden
+            if (fLastHit == null) fLastHit = PovField(typeof(Character), "m_lastHit"); // sonst erst mit den Triggern gebunden
 
             MethodInfo mDamage = AccessTools.Method(typeof(Character), "Damage", new[] { typeof(HitData) });
             MethodInfo mApply = AccessTools.Method(typeof(Character), "ApplyDamage");

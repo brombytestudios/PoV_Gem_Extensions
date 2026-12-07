@@ -41,11 +41,11 @@ namespace Senfdeckel.PoVGemLevels
 
         static string BindCutKeys(Harmony harmony)
         {
-            fCwEscFrame = AccessTools.Field(tCw, "escFrame");
+            fCwEscFrame = PovField(tCw, "escFrame");
             if (tCwTreeSearch != null)
             {
-                fCwSearchEsc = AccessTools.Field(tCwTreeSearch, "EscapeKey");
-                fCwSearchFinish = AccessTools.Field(tCwTreeSearch, "FinishEditing");
+                fCwSearchEsc = PovField(tCwTreeSearch, "EscapeKey");
+                fCwSearchFinish = PovField(tCwTreeSearch, "FinishEditing");
                 mCwSearchClear = AccessTools.Method(tCwTreeSearch, "ClearQuery", Type.EmptyTypes);
                 mCwSearchBlur = AccessTools.Method(tCwTreeSearch, "Blur", Type.EmptyTypes);
                 if (fCwSearchEsc != null && fCwSearchEsc.FieldType != typeof(Action)) fCwSearchEsc = null;
