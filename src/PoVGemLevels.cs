@@ -1,6 +1,17 @@
 // PoV Gem Extensions (Ordner, DLL und GUID heissen weiter PoVGemLevels): Gem-Level ueber Rang 5 (Kapazitaets-Gem bis 1.6.x),
 // eigene Auren, Supports, Effekte und Flueche fuer Path of Valheiman 7.0.1 (Valheim 1.0.32).
 //
+// 2.4.5 (09.12.2026, Auftrag Manager 8, Entscheidung des Nutzers 14:24 "Jetzt blind reparieren"): Thunder Shaft unter PoV 7.5.x.
+// Unter 7.5.0 kam fuer den Technik-Pfeil kein Character.Damage mehr mit gesetztem G23CRt.flying (kein Blitz-Sprung). Umgehung im
+// Projectile.OnHit-Postfix (Gems23C.cs ThunderBypassOk/Shot23CHitPostfix): nur Pfeile, die der Thunder-Shaft-Angriff abgefeuert hat
+// (G23CRt.shots, Id senf-tech-thunder-shaft), Collider eines Gegners, hoechstens ein Blitz je Schuss und Ziel (ShotInfo.Leaped,
+// gemeinsam mit dem alten Weg), Zeitfenster ThunderBypassWindow. Startzeile "Thunder Shaft 2.4.5: ...". Sonst wie 2.4.4.
+// 2.4.4 (08.12.2026, Auftrag Manager 7: Version 3.0.0 mit PoV 7.5.0; Docs\SkillGems-2.4.4-Bau.md). Vier Anpassungen an PoV 7.5.0:
+// - GemRuntime.Shoot mit neun Parametern gebunden (ShootOf in Effects4.cs, Rueckfall acht); alle fuenf Aufrufe ueber den Helfer
+//   Shoot; viertes Pflichtziel in MustCheck. PoVs Salven-Regel gilt damit auch fuer unsere Gems (Nutzer: "Ja, wie bei PoV").
+// - Aura-Luft-Bit aus PoV gelesen (AloftBitOf: AuraLooks.AloftBit, 1024 statt fest 512).
+// - Erstkill-Tabellen (TableDef.FirstKill) bleiben beim Loot-Einbau unberuehrt (Pack.cs AddAuraLoot, Uncut.cs MergeUncutTables).
+// - Startzeile "PoV-Anbindung 2.4.4: ...". Sonst wie 2.4.3 (Stab-Zauber und Answering Heat unveraendert, Shader-Buendel gleich).
 // 2.3.0 (06.12.2026, Auftrag Hauptchat ~17:45 nach den Entscheidungen des Nutzers): 37 Skill-Gems nach PoE-Vorbild in vier
 // Stufen, siehe PoVGemLevels.Gems23.cs und Docs\SkillGems-2.3-Bau.md. Linie 2.2.5 liegt eingefroren in Tools\PoVGemLevels\linie-2.2.5,
 // Bau nach dist-2.3.
@@ -79,7 +90,7 @@
 // 2.0.5 (Entscheidung des Nutzers 04.12.2026: "aehnlich zum neuen PoV-System"):
 //   - Gems mit Hoechstrang 5 (Auren, Supports, Trigger) wie PoVs Skill-Gems: Kill-XP bis Level 15 (Config "Max XP level",
 //     neuer Schluessel, bisher "Max level" = 20), dazu PoVs "+Gem-Level" aus dem Baum (Stat GemLevel ueber GemLevels.ChipsOf),
-//     hoechstens +5. Baum-Level kosten keine Kapazitaet. Tempered Facet hebt das XP-Hoechstlevel weiter um 5.
+//     hoechstens +5 (2.4.0: ohne Deckel, wie PoV 7.4.0). Baum-Level kosten keine Kapazitaet. Tempered Facet hebt das XP-Hoechstlevel weiter um 5.
 //   - Schneide-Tabelle: Gems mit klarem PoV-Gegenstueck auf dessen Stufe aus PoVs cutLevels (Liste an CutLevels).
 //   - Config-Text "Cut levels": aus = sofort (stand falsch "ab Level 3").
 //
@@ -182,6 +193,7 @@
 //   Nur einer passt aufs Board (Postfix auf GemPlayer.Validate).
 // Teil 2, Gem-Level: Gems auf Rang 5 leveln durch Kills weiter bis Level 20. Je Level +10 % Grundwert (wie die Raenge),
 //   die Kapazitaetskosten steigen linear (Level 20 = x3). Nachteile, Anzahlen und Abklingzeiten bleiben auf Rang 5.
+//   (Stand 1.x. Seit 2.0.5 XP-Level bis 15 plus Bonus aus dem Baum, seit 2.4.0 ohne Deckel: siehe WorkingLevel.)
 //
 // Technik (mit Mono.Cecil in PoV 6.0.16 geprueft, Notizen in Docs\Zusatzmods.md):
 // - PoV klemmt GemInstance.Rank ueberall auf 1..5. Die Level liegen deshalb getrennt: Player.m_customData
@@ -217,7 +229,7 @@ namespace Senfdeckel.PoVGemLevels
     {
         public const string PluginGuid = "senfdeckel.povgemlevels"; // bleibt, damit nie zwei Fassungen zugleich laden
         public const string PluginName = "PoV Gem Extensions";
-        public const string PluginVersion = "2.3.6";
+        public const string PluginVersion = "2.4.5";
         const string PovGuid = "treextr.pathofvalheiman";
         const string JotunnGuid = "com.jotunn.jotunn";
 
@@ -647,6 +659,7 @@ namespace Senfdeckel.PoVGemLevels
         const float FireLife = 0.3f, FireShield = 0.3f, FireIntPer10 = 0.02f, FireBurn = 0.1f, FireRadius = 6f, FireCapacity = 4f;
         static object fireDef;
         static string firePrefabId;
+        static MethodInfo mDealPeriodicPatch; // 2.4.0: innerste Form von GemHits.DealPeriodic (nur als Patch-Ziel)
         static MethodInfo mCastOwn, mCastProfile, mCastScope, mPeriodic, mEnemiesNear, mDealPeriodic, mStatGet, mCritWeapon, mCritBonus,
                           mCritScale, mMarkCrit, mShieldMax, mShieldOn, mBearerOnly;
         static object intStat;
@@ -731,6 +744,34 @@ namespace Senfdeckel.PoVGemLevels
         static object[] ownLooks;
         static Stack<object>[] rigPool;
         static int povMaskKey;
+        // 2.4.4 (PoV 7.5.0): PoV legt "in der Luft" als hoechstes Bit hinter seine Aura-Arten in dieselbe ZDO-Maske (AuraLooks.AloftBit =
+        // 1 << KindCount). Bis 7.4.0 neun Arten -> 512; 7.5.0 hat die zehnte Art Bulwark (Hird's Bulwark) -> 1024, und 512 heisst dort
+        // "Hird's Bulwark an". GE las fest 512: mit der neuen Aura galten die eigenen Ringe als "in der Luft", beim Springen nie.
+        internal static int povAloftBit = 512;
+        internal static string povAloftFrom = "Vorgabe (PoV bis 7.4.0)";
+
+        // Rein (offline getestet): das Bit aus PoV lesen. Reihenfolge: Konstante AloftBit, sonst 1 << KindCount, sonst 512.
+        internal static int AloftBitOf(Type tLooks, out string from)
+        {
+            from = "Vorgabe (PoV bis 7.4.0)";
+            try
+            {
+                FieldInfo f = PovField(tLooks, "AloftBit");
+                if (f != null && f.FieldType == typeof(int) && f.IsStatic)
+                {
+                    int v = f.IsLiteral ? (int)f.GetRawConstantValue() : (int)f.GetValue(null);
+                    if (v > 0 && (v & (v - 1)) == 0) { from = "AuraLooks.AloftBit"; return v; }
+                }
+                FieldInfo k = PovField(tLooks, "KindCount");
+                if (k != null && k.FieldType == typeof(int) && k.IsStatic)
+                {
+                    int n = k.IsLiteral ? (int)k.GetRawConstantValue() : (int)k.GetValue(null);
+                    if (n > 0 && n < 31) { from = "1 << AuraLooks.KindCount"; return 1 << n; }
+                }
+            }
+            catch (Exception) { }
+            return 512;
+        }
         static readonly Dictionary<long, object> ownRigs = new Dictionary<long, object>();
         static readonly HashSet<long> liveRigs = new HashSet<long>();
         static readonly List<long> goneRigs = new List<long>();
@@ -846,6 +887,15 @@ namespace Senfdeckel.PoVGemLevels
             Try(failed, "GemBoard.Resolve (Kosten)", delegate { harmony.Patch(mResolve, null, null, Hm("ResolveTranspiler")); });
             if (capSites != 1) failed.Add("GemBoard.Resolve: " + capSites + " statt 1 Kostenstelle");
             Try(failed, "GemCatalog.Rank", delegate { harmony.Patch(mRank, Hm("RankPrefix")); });
+            // 2.4.2: Klemme gegen das Kippen ueber Level 30 (PoVs Kostensenkung "cheaper"; ValueClampPostfix)
+            if (mCatValue == null) failed.Add("GemCatalog.Value fehlt (Kostensenkung ueber Level 30 ohne Klemme)");
+            else Try(failed, "GemCatalog.Value (Klemme Kostensenkung)", delegate
+            {
+                HarmonyMethod clamp = Hm("ValueClampPostfix");
+                clamp.priority = Priority.Last; // nach allen anderen Postfixen: der geklemmte Wert ist der, den PoV bekommt
+                harmony.Patch(mCatValue, null, clamp);
+                costCutClampOn = true;
+            });
             Try(failed, "GemText.Rows", delegate { harmony.Patch(mRows, null, Hm("RowsPostfix"), Hm("RowsTranspiler")); });
             Try(failed, "GemItems.ItemOf", delegate { harmony.Patch(mItemOf, null, Hm("ItemOfPostfix")); });
             Try(failed, "GemItems.InstanceOf", delegate { harmony.Patch(mInstanceOf, null, Hm("InstanceOfPostfix")); });
@@ -878,8 +928,17 @@ namespace Senfdeckel.PoVGemLevels
             string packInfo = InitPack(harmony, failed); // 1.6.0: Uncut Aura Gem, Zonen-Auren, Effekt-Supports
             string nowInfo = InitNow(harmony, failed); // 2.0.10: wirkende Werte im Tooltip
             string volleyInfo = InitVolley(harmony, failed); // 2.0.12: eine Zahlung je Angriff, egal wie viele Projektile
-            string msInfo = InitMs(harmony, failed); // 2.1.0: Magic_Supremacy-Staebe verleihen Skill-Gems
+            // 2.4.0: die Stab-Zauber (2.1.0 bis 2.3.6) entfallen, PoV 7.4.0 gibt den Magic_Supremacy-Waffen selbst Gems. Es bleiben
+            // der Vertraeglichkeits-Patch (Flaechen in Originalgroesse) und die Umstellung der senf-granted-Gems (MsMigrate).
+            string msInfo = InitMsCompat(harmony, failed);
             string cardInfo = InitCard(harmony, failed); // 2.3.6: GE-Zeilen auf PoVs Gem-Karte (ab PoV 7.3.0)
+            string holeInfo = InitHoleFx(Config, harmony, failed); // 2.4.1: neues Aussehen von Black Hole (PoVGemLevels.HoleFx.cs)
+            string mustInfo = MustCheck(); // 2.4.2: fehlt eines der Pflichtziele (AltAttacks.Add, DealScaled, DealPeriodic; 2.4.4: Shoot)?
+            // 2.4.4: was GE aus PoV 7.5.0 liest (eine Zeile fuer Log-Pruefungen)
+            string pov75Info = "PoV-Anbindung 2.4.4: GemRuntime.Shoot/" + (mShootFx != null ? mShootFx.GetParameters().Length.ToString() : "-") +
+                               " (Geschosse desselben Gems im selben Bild sind bei PoV ab 7.5.0 eine Salve, keine Ausnahme fuer eigene Gems); " +
+                               "Aura-Luft-Bit " + povAloftBit + " (" + povAloftFrom + "); Erstkill-Tabellen " +
+                               (fTabFirstKill != null ? "erkannt (TableDef.FirstKill), bleiben unberuehrt" : "kennt dieses PoV nicht") + ".";
             povHarmony = harmony;
 
             int povRows = 0, povFound = 0;
@@ -899,13 +958,19 @@ namespace Senfdeckel.PoVGemLevels
                            "Icons: " + iconKeys.Count + " Schluessel. Freischaltung: " + UnlockSummary() + ".");
             Logger.LogInfo((gemOk ? "Gems angelegt" : "Gems NICHT vollstaendig angelegt") + " (2.0.0: ohne Kapazitaets-Gem). " +
                            "Rang-Stellen: " + rankSites + " in " + rankMethods + " Methoden, Kostenstellen: " + capSites +
-                           ", Tooltip-Stellen: " + rowSites + ". Gem-Level " + (gemOn ? "an (bis " + gemMax + ")" : "aus") +
+                           ", Tooltip-Stellen: " + rowSites + ". Gem-Level " + (gemOn ? "an (XP-Level bis " + gemMax + ", Bonus ohne Deckel)" : "aus") +
                            ", Level-Deckel durch Kapazitaet " + (capCheckOff ? "AUS (PoV-ResolveNow fehlt)" : "an") + ".");
+            Logger.LogInfo("Klemme ueber Level 20: Kostensenkung je Support (PoV 'cheaper', Thrifty Facet) hoechstens 97,5 % = Wert von Level 30, " +
+                           (costCutClampOn ? "an" : "AUS (GemCatalog.Value nicht gepatcht)") + "; Kosten-Faktor in GEs Reserve nie negativ.");
             Logger.LogInfo(packInfo);
             Logger.LogInfo(nowInfo);
             Logger.LogInfo(volleyInfo);
             Logger.LogInfo(msInfo);
             Logger.LogInfo(cardInfo);
+            Logger.LogInfo(holeInfo);
+            Logger.LogInfo(pov75Info);
+            if (techCOn) Logger.LogInfo(ThunderBypassInfo()); // 2.4.5
+            if (mustMissing.Length > 0) Logger.LogError(mustInfo); else Logger.LogInfo(mustInfo);
             Logger.LogInfo("PoV " + povApiVersion + ": " + registered + " Gems ueber GemCatalog.Register angemeldet" +
                            (registerFailed.Count > 0 ? ", FEHLT: " + string.Join(", ", registerFailed.ToArray()) : "") +
                            ". Schneiden: " + UnlockSummary() + ".");
@@ -982,7 +1047,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             if (raiseCheck && Time.realtimeSinceStartup >= raiseAt) ProcessRaises(); // 1.5.0: Level-Deckel
             PackTick(); // 1.6.0
-            MsTick(); // 2.1.0: Wirkungen der MS-Stab-Gems
+            MsCompatTick(); // 2.4.0: nur die einmalige Meldung der Umstellung
             Gems22Tick(); // 2.2.0: Folgetreffer, Black Hole, Freya's Touch, Doom
             Gems23Tick(); // 2.3.0: Brands, Rufe, Draugr's Kiss, Sword-Age, Rime Mantle, Seidr Chant
             if (!cfgDirty) return;
@@ -1088,10 +1153,10 @@ namespace Senfdeckel.PoVGemLevels
                 "und leveln hier nicht. Aus: Gems wirken wie in Path of Valheiman (gesammelte Erfahrung bleibt gespeichert).", null));
             // 2.0.5 (Entscheidung des Nutzers 04.12.2026): neuer Schluessel mit Standard 15 statt "Max level" = 20, damit bestehende
             // Config-Dateien den neuen Standard bekommen (die alte Zeile bleibt verwaist). Wie PoVs Skill-Gems: Rang/Level bis 15,
-            // dazu bis +5 aus dem Baum.
-            cfgGemMax = cfg.Bind(g, "Max XP level", 15,
-                Synced("Hoechstes Gem-Level durch Kill-Erfahrung (Rang 5 = Level 5). Darueber hinaus bis zu +5 Level ueber PoVs " +
-                       "'+Gem-Level' aus dem Baum, wie bei PoVs Skill-Gems (Rang 15 + 5).", new AcceptableValueRange<int>(5, 100)));
+            // dazu der Bonus aus Baum und Ausruestung (bis 2.3.6 hoechstens +5, seit 2.4.0 ohne Deckel, siehe WorkingLevel).
+            cfgGemMax =cfg.Bind(g, "Max XP level", 15,
+                Synced("Hoechstes Gem-Level durch Kill-Erfahrung (Rang 5 = Level 5). Dazu kommt PoVs '+Gem-Level' aus Baum und " +
+                       "Ausruestung, seit 2.4.0 ohne Deckel (wie bei PoVs Skill-Gems).", new AcceptableValueRange<int>(5, 100)));
             cfgGemStrength = cfg.Bind(g, "Strength per level", 0.1f,
                 Synced("Zusaetzlicher Anteil des Grundwerts je Level ueber 5 (PoV-Raenge: 0,1).", new AcceptableValueRange<float>(0f, 1f)));
             cfgGemCost = cfg.Bind(g, "Capacity cost per level", 0.13333f,
@@ -1360,6 +1425,7 @@ namespace Senfdeckel.PoVGemLevels
             mPeriodic = AccessTools.Method(tCast, "Periodic", new[] { typeof(HitData.DamageTypes).MakeByRefType(), tNode });
             mEnemiesNear = AccessTools.Method(tRuntime, "EnemiesNear", new[] { typeof(Vector3), typeof(float), typeof(Player) });
             mDealPeriodic = DealPeriodicOf(tHits);
+            mDealPeriodicPatch = MustFind("GemHits.DealPeriodic", delegate { return DealPeriodicInnerOf(tHits); }) ?? mDealPeriodic; // 2.4.0: Patch-Ziel = innerste Form; 2.4.2 (H9): ohne Abbruch
             mStatGet = AccessTools.Method(tStatSet, "Get", new[] { tStat });
             mBearerOnly = AccessTools.Method(tAuras, "BearerOnly", new[] { tNode });
             var all = new object[] { mCastOwn, mPeriodic, mEnemiesNear, mDealPeriodic, mStatGet };
@@ -1403,6 +1469,7 @@ namespace Senfdeckel.PoVGemLevels
             if (tLook == null || tLayer == null || tRig == null) return "Look/Layer/Rig";
             fLooksArr = PovField(tLooks, "looks");
             fPovMaskKey = PovField(tLooks, "MaskKey");
+            povAloftBit = AloftBitOf(tLooks, out povAloftFrom); // 2.4.4: 512 bis PoV 7.4.0, 1024 ab 7.5.0 (neue Aura Hird's Bulwark)
             mMakeLine = AccessTools.Method(tLooks, "MakeLine", new[] { typeof(Transform), typeof(bool), typeof(bool) });
             mMakeParticles = AccessTools.Method(tLooks, "MakeParticles", new[] { typeof(Transform), tLayer });
             mHideRim = AccessTools.Method(tLooks, "HideRim", new[] { tRig });
@@ -1502,6 +1569,74 @@ namespace Senfdeckel.PoVGemLevels
                 if (tailOptional) return c;
             }
             return null;
+        }
+
+        // 2.4.0 (PoV 7.4.0): GemHits.DealPeriodic(c, from, d, kind, e) ist nur noch Huelle um die Form mit sieben Parametern
+        // (..., prepared, canIgnite); GemAuras.Retort, GemHits.DealPatch und PoVs Api rufen die innere Form direkt. AUFRUFE gehen
+        // weiter ueber DealPeriodicOf (fuenf Parameter, PadArgs), PATCHES haengen an der innersten Form: die Form mit den meisten
+        // Parametern, deren erste vier passen. Unter PoV bis 7.3.0 ist das dieselbe Methode wie DealPeriodicOf.
+        internal static MethodInfo DealPeriodicInnerOf(Type tHits)
+        {
+            if (tHits == null) return null;
+            MethodInfo best = null;
+            foreach (MethodInfo c in AccessTools.GetDeclaredMethods(tHits))
+            {
+                if (c.Name != "DealPeriodic") continue;
+                ParameterInfo[] ps = c.GetParameters();
+                if (ps.Length < 4 || ps[0].ParameterType != typeof(Character) || ps[1].ParameterType != typeof(Player) ||
+                    ps[2].ParameterType != typeof(HitData.DamageTypes) || ps[3].ParameterType != typeof(HitData.HitType)) continue;
+                if (best == null || ps.Length > best.GetParameters().Length) best = c;
+            }
+            return best;
+        }
+
+        // 2.4.0 (PoV 7.4.0): GemHits.Deal ist nur noch Huelle um DealScaled(c, from, d, origin, e, push, area, share, extraTags,
+        // additionalProjectile); SpellGems.VortexTick, NewSpells.Loose, DropSpells.SparksRun und RavenPool.Return rufen DealScaled
+        // direkt. Patch-Ziel ist DealScaled, wenn es die Parameter des Prefix traegt (c, d, origin, e, area), sonst Deal.
+        // NIE beide patchen: Deal ruft DealScaled, die Effekt-Supports wirkten sonst doppelt.
+        internal static MethodInfo DealInnerOf(Type tHits)
+        {
+            if (tHits == null) return null;
+            foreach (MethodInfo c in AccessTools.GetDeclaredMethods(tHits))
+            {
+                if (c.Name != "DealScaled") continue;
+                ParameterInfo[] ps = c.GetParameters();
+                if (ps.Length < 7 || ps[0].ParameterType != typeof(Character) || ps[1].ParameterType != typeof(Player) ||
+                    ps[2].ParameterType != typeof(HitData.DamageTypes) || ps[3].ParameterType != typeof(Vector3)) continue;
+                if (HasParams(c, "c", "d", "origin", "e", "area")) return c;
+            }
+            return AccessTools.Method(tHits, "Deal");
+        }
+
+        internal static bool HasParams(MethodInfo m, params string[] names)
+        {
+            if (m == null) return false;
+            ParameterInfo[] ps = m.GetParameters();
+            foreach (string n in names)
+            {
+                bool found = false;
+                foreach (ParameterInfo p in ps) if (p.Name == n) { found = true; break; }
+                if (!found) return false;
+            }
+            return true;
+        }
+
+        // 2.4.0 (PoV 7.4.0): AltAttacks.Add(Provider p, bool refresh = true); bis 7.3.0 Add(Provider p). Aufruf ueber PadArgs.
+        internal static MethodInfo AltAddOf(Type tAlt, Type tProv)
+        {
+            if (tAlt == null || tProv == null) return null;
+            MethodInfo best = null;
+            foreach (MethodInfo c in AccessTools.GetDeclaredMethods(tAlt))
+            {
+                if (c.Name != "Add" || !c.IsStatic) continue;
+                ParameterInfo[] ps = c.GetParameters();
+                if (ps.Length < 1 || ps[0].ParameterType != tProv) continue;
+                bool tailOptional = true;
+                for (int i = 1; i < ps.Length; i++) if (!ps[i].IsOptional) tailOptional = false;
+                if (!tailOptional) continue;
+                if (best == null || ps.Length < best.GetParameters().Length) best = c;
+            }
+            return best;
         }
 
         static object[] PadArgs(MethodInfo m, object[] a)
@@ -2410,7 +2545,7 @@ namespace Senfdeckel.PoVGemLevels
                     Vector3 pos = p.transform.position;
                     bool flat;
                     float ground = groundUnder(pos, out flat);
-                    bool aloft = (zdo.GetInt(povMaskKey, 0) & 512) != 0;
+                    bool aloft = (zdo.GetInt(povMaskKey, 0) & povAloftBit) != 0; // 2.4.4: Bit aus PoV gelesen (AloftBitOf)
                     for (int i = 0; i < Looks.Length; i++)
                     {
                         bool on = (mask & (1L << i)) != 0;
@@ -2775,7 +2910,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (any)
                 {
                     object mods = fNodeMods.GetValue(a);
-                    costMore = mods != null ? (float)fCostMore.GetValue(mods) : 1f;
+                    costMore = CostMoreSafe(mods != null ? (float)fCostMore.GetValue(mods) : 1f); // 2.4.2: nie negativ
                     res = Mathf.Max(0f, res + add * costMore * Mathf.Max(0.1f, 1f - efficiency));
                 }
                 if (cut > 0f)
@@ -2944,8 +3079,8 @@ namespace Senfdeckel.PoVGemLevels
         // Ersetzt "ldfld GemInstance::Rank" in den Wert-Methoden: Rang 5 -> Gem-Level (5..Max).
         // 2.0.0: nur fuer Gems mit Hoechstrang 5; PoVs Skill-Gems (Rang bis 15) behalten ihren Rang.
         // 2.0.5 (Entscheidung des Nutzers 04.12.2026, "wie PoV-Skills"): XP-Level bis gemMax (15), dazu PoVs "+Gem-Level" aus dem
-        // Baum wie bei PoVs Skill-Gems (GemLevels.Working = Clamp(Rang + Bonus, 1, 15 + 5)), hoechstens TreeHeadroom ueber dem
-        // XP-Hoechstlevel. Der Baum-Bonus gilt auch unter Rang 5, wie bei PoV.
+        // Baum wie bei PoVs Skill-Gems. Der Baum-Bonus gilt auch unter Rang 5, wie bei PoV.
+        // 2.4.0: ohne Deckel (bis 2.3.6 hoechstens 5 ueber dem XP-Hoechstlevel), siehe WorkingLevel.
         public static int EffRank(object gi)
         {
             int r = giRank(gi);
@@ -2974,12 +3109,14 @@ namespace Senfdeckel.PoVGemLevels
             return LevelOf(gi);
         }
 
-        const int TreeHeadroom = 5; // wie PoV: Skill-Gems Rang 15 + 5 aus dem Baum
-
-        // Rein (offline getestet): wirksames Level aus XP-Level (bzw. Rang) und Baum-Bonus
+        // Rein (offline getestet): wirksames Level aus XP-Level (bzw. Rang) und Bonus aus Baum und Ausruestung.
+        // 2.4.0 (Entscheidung des Nutzers 07.12.2026, "Wie PoV aufheben"): kein Deckel mehr. Bis 2.3.6 war bei XP-Hoechstlevel + 5
+        // Schluss (15 + 5 = 20, mit Tempered Facet 25). PoV 7.4.0 rechnet GemLevels.Working = Clamp(Rang, 1, Hoechstrang) + Bonus
+        // ohne Obergrenze; genauso hier: das XP-Level bleibt beim XP-Hoechstlevel, der Bonus kommt ungedeckelt dazu.
+        // Die Balance oberhalb von Level 20 ist nicht getestet.
         internal static int WorkingLevel(int xpLevel, int treeBonus, int xpMax)
         {
-            return Mathf.Clamp(xpLevel + Math.Max(0, treeBonus), 1, Math.Max(MaxRank, xpMax) + TreeHeadroom);
+            return Mathf.Clamp(xpLevel, 1, Math.Max(MaxRank, xpMax)) + Math.Max(0, treeBonus);
         }
 
         // Rein (offline getestet): PoVs GemLevels.Bonus = Max(0, Floor(Stat GemLevel + 0,001))
@@ -3035,7 +3172,8 @@ namespace Senfdeckel.PoVGemLevels
             catch (Exception) { return null; }
         }
 
-        // 2.0.0: PoV 7 liest den Rang ueber Node.Rank -> GemLevels.Working(g, stats) = Clamp(Rang + Bonus, 1, Hoechstrang).
+        // 2.0.0: PoV 7 liest den Rang ueber Node.Rank -> GemLevels.Working(g, stats) = Clamp(Rang + Bonus, 1, Hoechstrang);
+        // PoV 7.4.0: Clamp(Rang, 1, Hoechstrang) + Bonus, ohne Obergrenze.
         // Fuer Gems mit Hoechstrang 5 auf Rang 5 kommt hier das Gem-Level dazu (vorher: Transpiler an jeder Lesestelle).
         static void WorkingPostfix(object __0, ref int __result)
         {
@@ -3071,8 +3209,46 @@ namespace Senfdeckel.PoVGemLevels
         static bool RankPrefix(float v, int rank, ref float __result)
         {
             if (rank <= MaxRank) return true;
-            __result = v * (1f + PovRankStep * (MaxRank - 1) + gemStrength * (rank - MaxRank));
+            __result = RankValue(v, rank, gemStrength);
             return false;
+        }
+
+        // Rein (offline getestet): Wert eines Gems mit Hoechstrang 5 auf einem Level ueber 5.
+        internal static float RankValue(float v, int rank, float strength)
+        {
+            return v * (1f + PovRankStep * (MaxRank - 1) + strength * (rank - MaxRank));
+        }
+
+        // ---------------------------------------------------------------- 2.4.2: Klemmen gegen das Kippen ueber Level 20
+        // Seit 2.4.0 hat das wirksame Level keinen Deckel mehr. Fast alle Werte wachsen dann nur weiter; EINER kippt: PoV rechnet
+        // beim Support "economy" (Thrifty Facet) CostMore = 1 - Wert("cheaper") (GemBoard.SupportOn), Grundwert 25 %. Mit dem
+        // Level-Faktor sind das 72,5 % bei Level 20, 97,5 % bei Level 30, 100 % bei Level 31 (Kosten und Reserve 0) und ab Level
+        // 32 mehr als 100 % (negatives CostMore; zwei solche Supports ergaeben wieder ein positives Vorzeichen). PoV selbst
+        // begrenzt nur das Endergebnis der Zauberkosten auf mindestens 0 (SpellGems.Cost: Max(0, ...)), CostMore nicht.
+        // Entscheidung des Managers 08.12.2026 (Routine, keine Balance-Aenderung im geprueften Bereich): bis einschliesslich
+        // Level 30 aendert sich nichts, darueber gilt der Wert von Level 30. Mit der Voreinstellung (10 % je Level) sind das
+        // genau 97,5 %; die Klemme ist dieser feste Wert, damit sie auch bei einer anderen "Strength per level" nie kippt.
+        // Alle uebrigen Stellen der Form "1 - Wert" in PoVs SupportOn (less, shorter) sind Nachteile und laufen ueber Soften
+        // (dort geklemmt); "cost", "after" und "catch" skaliert PoV 7.4.0 gar nicht mit dem Rang (GemCatalog.rankFree).
+        internal const float CostCutMax = 0.975f;
+        internal const string CostCutParam = "cheaper";
+        internal static bool costCutClampOn;   // Patch an GemCatalog.Value sitzt (Autopilot, Startzeile)
+
+        // Rein (offline getestet): Kostensenkung eines Supports, nie 100 % und nie mehr.
+        internal static float CostCutClamp(float v) { return v > CostCutMax ? CostCutMax : v; }
+
+        // Rein (offline getestet): Kosten-Faktor fuer GEs eigene Rechnungen (Reserve, Gem-Karte): nie negativ, NaN zaehlt als 1.
+        // Mit der Klemme oben bleibt PoVs CostMore ohnehin ueber 0; das hier schuetzt vor einem Wert aus anderer Quelle.
+        internal static float CostMoreSafe(float costMore)
+        {
+            if (float.IsNaN(costMore)) return 1f;
+            return costMore < 0f ? 0f : costMore;
+        }
+
+        // Postfix an GemCatalog.Value(def, name, rank), Priority.Last
+        static void ValueClampPostfix(string __1, ref float __result)
+        {
+            if (__1 == CostCutParam) __result = CostCutClamp(__result);
         }
 
         // Ersetzt GemItems.RankOf(item) in GemText.Rows, damit der Tooltip die Level-Werte zeigt.

@@ -200,10 +200,10 @@ public static class Gems23DTest
         int stands = 0;
         foreach (string pov in povs)
         {
-            if (!(pov.Contains("7.2.") || pov.Contains("7.3."))) continue;
+            if (!(pov.Contains("7.2.") || pov.Contains("7.3.") || pov.Contains("7.4.") || pov.Contains("7.5.") || pov.Contains("pov750"))) continue;
             stands++;
             var m = ModuleDefinition.ReadModule(pov);
-            string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
+            string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
             Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
             Func<string, string, MethodDefinition> PM = (t, n) => { var td = T(t); return td != null ? td.Methods.FirstOrDefault(x => x.Name == n) : null; };
             Func<TypeDefinition, string, long> EV = (td, n) => { var f = td != null ? td.Fields.FirstOrDefault(x => x.Name == n) : null; return f != null && f.HasConstant ? Convert.ToInt64(f.Constant) : -1; };
@@ -216,8 +216,15 @@ public static class Gems23DTest
             Ok(wound != null && wound.IsStatic && wound.Parameters.Count == 3 && wound.Parameters[0].ParameterType.Name == "Character" && wound.Parameters[1].ParameterType.Name == "Single" &&
                wound.Parameters[2].ParameterType.Name == "Player" && Has(wound, "DamagingAilments::Prepare"), v + ": Combat." + Sig(wound) + " (Blutung ueber PoVs Ailments)");
             var slow = T("PassiveTree.Gems.Curses/Slow");
-            Ok(slow != null && slow.CustomAttributes.Any(c => c.ConstructorArguments.Any(x => (x.Value as string) == "ApplyStatusEffectSpeedMods")),
-               v + ": PoVs eigene Verlangsamung (Curses/Slow) haengt an SEMan.ApplyStatusEffectSpeedMods, wie unser Tempo-Faktor fuer Bosse");
+            // 2.4.4: PoV 7.5.0 hat die Patches Curses/Slow, AnimIdle und AnimSwing entfernt; Flueche bremsen dort ueber Curses.TimeSlow(Character)
+            // die ganze Aktionsgeschwindigkeit. GE bindet keines davon; der eigene Tempo-Faktor haengt selbst an Valheims SEMan.
+            var timeSlow = PM("PassiveTree.Gems.Curses", "TimeSlow");
+            if (slow != null || timeSlow == null)
+                Ok(slow != null && slow.CustomAttributes.Any(c => c.ConstructorArguments.Any(x => (x.Value as string) == "ApplyStatusEffectSpeedMods")),
+                   v + ": PoVs eigene Verlangsamung (Curses/Slow) haengt an SEMan.ApplyStatusEffectSpeedMods, wie unser Tempo-Faktor fuer Bosse");
+            else
+                Ok(timeSlow.IsStatic && timeSlow.Parameters.Count == 1 && timeSlow.Parameters[0].ParameterType.Name == "Character" && timeSlow.ReturnType.Name == "Single",
+                   v + ": PoVs Fluch-Verlangsamung laeuft ueber Curses." + Sig(timeSlow) + " (ganze Aktionsgeschwindigkeit); der Patch Curses/Slow ist weg. Unser Tempo-Faktor fuer Bosse haengt selbst an Valheims SEMan.ApplyStatusEffectSpeedMods");
             var taunt = PM("PassiveTree.Provoke", "Taunt"); var provTarget = T("PassiveTree.Provoke/Target"); var press = PM("PassiveTree.Gems.InfernalCry", "Press");
             var provPre = provTarget != null ? provTarget.Methods.FirstOrDefault(x => x.Name == "Prefix") : null;
             Ok(taunt != null && taunt.Parameters.Count == 3 && taunt.Parameters[1].ParameterType.Name == "Player" && provPre != null && provPre.ReturnType.Name == "Void" &&
@@ -281,7 +288,8 @@ public static class Gems23DTest
             var scheme = T("PassiveTree.Gems.Node");
             Ok(scheme != null && scheme.Fields.Any(x => x.Name == "Effects") && scheme.Fields.Any(x => x.Name == "State"), v + ": Node.Effects und Node.State (arbeitender Runestone-Knoten mit Zauber daneben)");
         }
-        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3."))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3.") || x.Contains("7.4.") || x.Contains("7.5.") || x.Contains("pov750"))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(povs.All(x => x.Contains("7.0.") || x.Contains("7.1.") || x.Contains("server-pov7") || x.Contains("7.2.") || x.Contains("7.3.") || x.Contains("7.4.") || x.Contains("7.5.") || x.Contains("pov750")), "jede uebergebene PoV-Fassung am Pfad erkannt (2.4.4: eine unbekannte Fassung wird nicht still ausgelassen)");
 
         string managed = dirs.Select(d => Path.Combine(d, "assembly_valheim.dll")).FirstOrDefault(File.Exists);
         Ok(managed != null, "assembly_valheim.dll gefunden");

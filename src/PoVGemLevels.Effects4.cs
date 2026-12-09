@@ -148,11 +148,36 @@ namespace Senfdeckel.PoVGemLevels
                 try
                 {
                     var h = mCastCopy.Invoke(null, new object[] { s.Node, s.Me, s.D, origin, dir, true }) as HitData;
-                    if (h != null) mShootFx.Invoke(null, new object[] { s.Prefab, s.Me, origin, dir, ShaftSpeed, h, s.Node, null });
+                    if (h != null) Shoot(s.Prefab, s.Me, origin, dir, ShaftSpeed, h, s.Node, null);
                 }
                 catch (Exception ex) { Fail("Hail of Shafts", ex); }
                 finally { curRunNode = null; curRunAny = false; inEcho = false; echoScale = 1f; }
             }
+        }
+
+        // 2.4.4 (PoV 7.5.0): GemRuntime.Shoot hat einen neunten Parameter "ItemDrop.ItemData source" bekommen (PoV reicht ihn nur an
+        // StarterStaves.FitBlast weiter: Blast-Groesse von PoVs Starter-Staeben; null = keine Anpassung). Die Form mit acht Parametern
+        // gibt es dort nicht mehr; GE 2.4.3 band nur sie, darum waren Hail of Shafts, Wraith Stars, Phantom Bows, Hraesvelg's Arrow
+        // und Twin Ravens unter 7.5.0 ohne Wirkung. Eine Stelle fuer alle Bindungen: neun Typen zuerst, Rueckfall acht (bis 7.4.0).
+        // Seit 7.5.0 ruft Shoot Volleys.JoinBoard(p, e): alle Geschosse desselben Gems (Node) im selben Bild sind eine Salve und
+        // treffen ein Ziel nur einmal (Entscheidung des Nutzers 08.12.2026: "Ja, wie bei PoV", keine Ausnahme fuer unsere Gems).
+        // GE gibt deshalb je Gem immer denselben Knoten weiter und haengt nichts an VolleyShot.
+        // Die Typliste steht in der Methode, nicht in einem statischen Feld: typeof(Player) im Typ-Initialisierer liesse das Plugin
+        // in der Offline-Suite (.NET Framework) gar nicht mehr laden. Pov750Test liest die Liste aus dem IL dieser Methode.
+        internal static MethodInfo ShootOf(Type tRuntime, Type node)
+        {
+            if (tRuntime == null || node == null) return null;
+            var eight = new List<Type> { typeof(GameObject), typeof(Player), typeof(Vector3), typeof(Vector3), typeof(float), typeof(HitData), node, typeof(GameObject) };
+            var nine = new List<Type>(eight) { typeof(ItemDrop.ItemData) };
+            const BindingFlags sf = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            MethodInfo m = tRuntime.GetMethod("Shoot", sf, null, nine.ToArray(), null) ?? tRuntime.GetMethod("Shoot", sf, null, eight.ToArray(), null);
+            return m != null && typeof(Projectile).IsAssignableFrom(m.ReturnType) ? m : null;
+        }
+
+        // Aufruf mit den acht Werten, die GE kennt; weitere Parameter (source) fuellt PadArgs mit null bzw. dem Vorgabewert.
+        internal static Projectile Shoot(GameObject prefab, Player me, Vector3 origin, Vector3 dir, float speed, HitData h, object node, GameObject ignore)
+        {
+            return mShootFx.Invoke(null, PadArgs(mShootFx, new object[] { prefab, me, origin, dir, speed, h, node, ignore })) as Projectile;
         }
 
         // Aus InitEffects
@@ -178,9 +203,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (fEvShotPrefab != null && fEvShotPrefab.FieldType != typeof(string)) fEvShotPrefab = null;
             }
             // 2.0.0: Ueberladungen ueber die Parametertypen festgelegt (PoV 7)
-            if (tRuntime != null && tNode != null)
-                mShootFx = AccessTools.Method(tRuntime, "Shoot", new[] { typeof(GameObject), typeof(Player), typeof(Vector3), typeof(Vector3), typeof(float), typeof(HitData), tNode, typeof(GameObject) });
-            if (mShootFx != null && !typeof(Projectile).IsAssignableFrom(mShootFx.ReturnType)) mShootFx = null;
+            mShootFx = ShootOf(tRuntime, tNode); // 2.4.4: neun Parameter ab PoV 7.5.0, sonst acht
             if (tCast != null && tNode != null)
             {
                 mCastCopy = AccessTools.Method(tCast, "Copy", new[] { tNode, typeof(Player), typeof(HitData.DamageTypes), typeof(Vector3), typeof(Vector3), typeof(bool) });

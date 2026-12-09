@@ -9,6 +9,67 @@ using System.IO;
 using System.Reflection;
 using BepInEx.Configuration;
 
+// 2.4.0 (T1): PoVs GemCatalog laedt ausserhalb von Unity nicht (TypeInitializationException im statischen Konstruktor); bis 2.3.6
+// stuerzte der Test deshalb beim ersten GemCatalog.S ab. Ersatz wie in TagsTest: die Fabriken S und A bauen PoVs echte GemDef
+// ohne Katalog, Find liefert die fuenf PoV-Gems, die der Test braucht, mit den Kennwerten, auf die es ankommt (Rolle, Gifts,
+// per-support). Geprueft wird damit GEs Seite (ReservePostfix, feste Werte, Aufschlaege der Supports), PoVs Seite ist wie
+// bisher nachgerechnet (PovReserveOf).
+public static class FakeCat
+{
+    public static Type DefType;
+    public static int Made;
+    static readonly Dictionary<string, object> pov = new Dictionary<string, object>();
+    const BindingFlags I = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+    static object New(string id, string name, int role, string glyph, string text)
+    {
+        object d = Activator.CreateInstance(DefType, true);
+        Put(d, "Id", id); Put(d, "Name", name); Put(d, "Glyph", glyph); Put(d, "Text", text);
+        FieldInfo fr = DefType.GetField("Role", I);
+        fr.SetValue(d, Enum.ToObject(fr.FieldType, role));
+        Made++;
+        return d;
+    }
+    // wie GemCatalog.S(id, name, accepts, glyph, text): Support
+    public static object S(string id, string name, object accepts, string glyph, string text)
+    {
+        object d = New(id, name, 2, glyph, text);
+        Put(d, "Accepts", accepts);
+        return d;
+    }
+    // wie GemCatalog.A(id, name, tags, glyph, text): Aura
+    public static object A(string id, string name, object tags, string glyph, string text)
+    {
+        object d = New(id, name, 3, glyph, text);
+        FieldInfo ft = DefType.GetField("Tags", I) ?? DefType.GetField("OwnTags", I);
+        if (ft != null) ft.SetValue(d, tags);
+        return d;
+    }
+    // PoV-Gems des Tests: alle Auren mit Anteil 0,125 am vollen Eitr; Circle of Gifts rechnet je Support 6 statt 5
+    public static object Find(string id)
+    {
+        object d;
+        if (pov.TryGetValue(id, out d)) return d;
+        bool support = id.StartsWith("support-", StringComparison.Ordinal);
+        d = New(id, id, support ? 2 : 3, "v2:fire", "");
+        if (!support)
+        {
+            Num(d, "reserve-share", 0.125f);
+            if (id == "activate-aura") { Put(d, "Gifts", true); Num(d, "per-support", 6f); }
+        }
+        pov[id] = d;
+        return d;
+    }
+    static void Num(object d, string name, float v)
+    {
+        ((List<KeyValuePair<string, float>>)DefType.GetField("Params", I).GetValue(d)).Add(new KeyValuePair<string, float>(name, v));
+    }
+    static void Put(object d, string f, object v)
+    {
+        FieldInfo fi = DefType.GetField(f, I);
+        if (fi != null) fi.SetValue(d, v);
+    }
+}
+
 static class ReserveTest
 {
     static readonly List<string> dirs = new List<string>();
@@ -43,7 +104,8 @@ static class ReserveTest
         fGem = tNode.GetField("Gem"); fMods = tNode.GetField("Mods"); fSup = tNode.GetField("Supports");
         fDef = tGi.GetField("Def"); fRank = tGi.GetField("Rank"); fCost = tMods.GetField("CostMore");
         FieldInfo fId = tDef.GetField("Id");
-        find = tCat.GetMethod("Find", S, null, new[] { typeof(string) }, null);
+        FakeCat.DefType = tDef;
+        find = typeof(FakeCat).GetMethod("Find"); // 2.4.0: Ersatz-Katalog
         reserveOf = tBoard.GetMethod("ReserveOf", S);
         post = p.GetMethod("ReservePostfix", S);
         Console.WriteLine("ReservePostfix: " + post + " / GemBoard.ReserveOf: " + reserveOf);
@@ -59,8 +121,9 @@ static class ReserveTest
         Set("mDefP", typeof(ReserveTest).GetMethod("FakeP", S));
         Set("mCatValue", typeof(ReserveTest).GetMethod("FakeValue", S));
         Set("tTag", pov.GetType("PassiveTree.Gems.Tag", true));
-        Set("mCatS", tCat.GetMethod("S", S));
-        Set("mCatA", tCat.GetMethod("A", S));
+        Set("mCatS", typeof(FakeCat).GetMethod("S"));
+        Set("mCatA", typeof(FakeCat).GetMethod("A"));
+        Set("mCatFind", typeof(FakeCat).GetMethod("Find"));
         Set("mDefNum", tDef.GetMethod("Num", new[] { typeof(string), typeof(float), typeof(bool) }));
         Set("mDefDrawback", tDef.GetMethod("Drawback", new[] { typeof(string), typeof(float), typeof(bool) }));
         Set("fDefFlavor", tDef.GetField("Flavor"));

@@ -249,10 +249,10 @@ public static class Gems23CTest
         int stands = 0;
         foreach (string pov in povs)
         {
-            if (!(pov.Contains("7.2.") || pov.Contains("7.3."))) continue;
+            if (!(pov.Contains("7.2.") || pov.Contains("7.3.") || pov.Contains("7.4.") || pov.Contains("7.5.") || pov.Contains("pov750"))) continue;
             stands++;
             var m = ModuleDefinition.ReadModule(pov);
-            string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
+            string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
             Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
             Func<string, string, MethodDefinition> PM = (t, n) => { var td = T(t); return td != null ? td.Methods.FirstOrDefault(x => x.Name == n) : null; };
             Func<MethodDefinition, string> Sig = md => md == null ? "FEHLT" : md.ReturnType.Name + " " + md.Name + "(" + string.Join(", ", md.Parameters.Select(x => x.ParameterType.Name + " " + x.Name)) + ")";
@@ -298,8 +298,10 @@ public static class Gems23CTest
             var deal = T("PassiveTree.Gems.GemHits") != null ? T("PassiveTree.Gems.GemHits").Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7) : null;
             var dealCopy = PM("PassiveTree.Gems.GemHits", "DealCopy"); var shoot = PM("PassiveTree.Gems.GemRuntime", "Shoot"); var projs = PM("PassiveTree.Gems.GemCast", "Projectiles");
             Ok(deal != null && deal.Parameters[4].ParameterType.Name == "Node" && deal.Parameters[6].ParameterType.Name == "Boolean" && dealCopy != null && dealCopy.Parameters.Count == 6 &&
-               shoot != null && shoot.Parameters.Count == 8 && shoot.Parameters[7].ParameterType.Name == "GameObject" && projs != null && projs.Parameters.Count == 1,
-               v + ": GemHits.Deal (7) und DealCopy (6), GemRuntime.Shoot (8, letzter = zu uebergehendes Objekt), GemCast.Projectiles");
+               shoot != null && shoot.Parameters.Count >= 8 && shoot.Parameters[7].ParameterType.Name == "GameObject" && shoot.Parameters[7].Name == "ignore" &&
+               (shoot.Parameters.Count == 8 || (shoot.Parameters.Count == 9 && shoot.Parameters[8].ParameterType.Name == "ItemData")) && projs != null && projs.Parameters.Count == 1,
+               v + ": GemHits.Deal (7) und DealCopy (6), GemRuntime.Shoot (" + (shoot != null ? shoot.Parameters.Count : 0) + ", achter = zu uebergehendes Objekt" +
+               (shoot != null && shoot.Parameters.Count == 9 ? ", neunter = ItemData source ab PoV 7.5.0" : "") + "), GemCast.Projectiles");
             var nodeOfAttack = PM("PassiveTree.Gems.GemTechniques", "NodeOfAttack"); var wbase = PM("PassiveTree.Gems.GemRuntime", "WeaponBase");
             Ok(nodeOfAttack != null && nodeOfAttack.Parameters.Count == 3 && nodeOfAttack.Parameters[1].ParameterType.Name == "Provider" && wbase != null && wbase.Parameters.Count == 2 &&
                wbase.ReturnType.Name == "Single", v + ": GemTechniques.NodeOfAttack(Attack, Provider, ItemData), GemRuntime.WeaponBase");
@@ -317,7 +319,8 @@ public static class Gems23CTest
             var eth = PM("Valheiman.Api.Projectiles", "MakeEthereal");
             Ok(eth != null && eth.IsStatic && eth.Parameters.Count == 1 && eth.Parameters[0].ParameterType.Name == "Projectile", v + ": Valheiman.Api.Projectiles.MakeEthereal (Gungnir's Flight, Pfeilkreis)");
         }
-        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3."))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3.") || x.Contains("7.4.") || x.Contains("7.5.") || x.Contains("pov750"))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(povs.All(x => x.Contains("7.0.") || x.Contains("7.1.") || x.Contains("server-pov7") || x.Contains("7.2.") || x.Contains("7.3.") || x.Contains("7.4.") || x.Contains("7.5.") || x.Contains("pov750")), "jede uebergebene PoV-Fassung am Pfad erkannt (2.4.4: eine unbekannte Fassung wird nicht still ausgelassen)");
 
         string managed = dirs.Select(d => Path.Combine(d, "assembly_valheim.dll")).FirstOrDefault(File.Exists);
         Ok(managed != null, "assembly_valheim.dll gefunden");

@@ -45,6 +45,20 @@ namespace Senfdeckel.PoVGemLevels
         static string uncutEffectFlavorOld; // PoVs Text (ggf. uebersetzt), fuer das Zuruecksetzen
 
         static FieldInfo fLootCurrency, fLootTables, fCurId, fCurWeight, fCurFamily, fTabId, fTabEntries, fEntId, fEntWeight;
+        // 2.4.4 (PoV 7.5.0): Erstkill-Tabellen (TableDef.FirstKill, z. B. "eikthyr-first-gems"). PoVs FirstKillGifts.Give wuerfelt dort
+        // nicht nach Gewicht, sondern gibt JEDE Zeile mit Gewicht > 0 einmal. Das Zusammenlegen auf eine Zeile "Uncut Gem" machte aus
+        // zwei Rohsteinen einen, eine zusaetzliche Zeile "Uncut Aura Gem" aus zwei drei. Beides widerspricht "Same total" (Nutzer
+        // 05.12.2026). Solche Tabellen bleiben deshalb, wie PoV sie liefert; die alten Sorten wandelt GE beim Aufheben um (Uncut.cs).
+        // Das Feld fehlt bis PoV 7.4.0 (dann gibt es keine Erstkill-Tabellen).
+        static FieldInfo fTabFirstKill;
+        internal static int firstKillTables; // gezaehlt beim letzten Zusammenlegen (Startzeile, Autopilot)
+
+        internal static bool IsFirstKillTable(object table)
+        {
+            if (table == null || fTabFirstKill == null) return false;
+            try { return (bool)fTabFirstKill.GetValue(table); }
+            catch (Exception) { return false; }
+        }
         static object auraCurrencyRow;
         static readonly List<object> auraTableRows = new List<object>();
         static readonly List<string> auraTableIds = new List<string>();
@@ -177,7 +191,7 @@ namespace Senfdeckel.PoVGemLevels
                     foreach (object t in tabs)
                     {
                         var entries = t != null ? fTabEntries.GetValue(t) as IList : null;
-                        if (entries == null) continue;
+                        if (entries == null || IsFirstKillTable(t)) continue; // 2.4.4: Erstkill-Tabellen bekommen keine Zeile dazu
                         object eff = null, own = null;
                         foreach (object e in entries)
                         {
@@ -264,6 +278,46 @@ namespace Senfdeckel.PoVGemLevels
         static Func<object, float> seTime;
         static Action<object, float> seSetTime;
         static MethodInfo mCurseOf, mWeaponBase, mDeal, mBoltShow;
+        static MethodInfo mDealPatch; // 2.4.0: Patch-Ziel der Effekt-Supports (DealScaled ab PoV 7.4.0, sonst Deal)
+        internal static string dealTargets = "-"; // 2.4.0: fuer die Startzeile
+        // 2.4.2 (Gegenlesen C2, Frage 6 und H9): die drei Pflichtziele. Fehlt eines, fehlt die Wirkung im Spiel still; deshalb
+        // eine Fehlerzeile beim Start (MustCheck) und ein Feld, das der Autopilot-Fall umgebung240 als FAIL wertet.
+        internal static bool mustDeal, mustPeriodic, mustAltAdd;
+        // 2.4.4 (Lehre aus PoV 7.5.0): GemRuntime.Shoot ist das vierte Pflichtziel. Unter 7.5.0 band 2.4.3 es nicht mehr, fuenf Gems
+        // waren ohne Wirkung und im Log stand nur eine Warnzeile unter vielen. mustShootPatch = ShootPrefix haengt (Effekt-Supports).
+        internal static bool mustShootPatch;
+        internal static string mustMissing = "";   // leer = alle Pflichtziele gebunden
+        internal static string mustState = "-";    // Text der Startzeile
+        static readonly List<string> mustNotes = new List<string>(); // Ausnahmen beim Aufzaehlen von PoVs Methoden (H9)
+
+        // H9: das Aufzaehlen von PoVs Methoden darf den Rest der Anmeldung nie abbrechen
+        static MethodInfo MustFind(string what, Func<MethodInfo> find)
+        {
+            try { return find(); }
+            catch (Exception e) { mustNotes.Add(what + " nicht aufzaehlbar (" + e.GetType().Name + ": " + e.Message + ")"); return null; }
+        }
+
+        // Nach allen Init-Schritten: fehlt ein Pflichtziel? Gibt den Text der Startzeile zurueck.
+        static string MustCheck()
+        {
+            var miss = new List<string>(mustNotes);
+            string dealWant = msPov74 ? "DealScaled" : "Deal";
+            if (!mustDeal) miss.Add("GemHits." + dealWant + " nicht gepatcht (Effekt-Supports wirken nicht je Treffer)");
+            else if (msPov74 && (mDealPatch == null || mDealPatch.Name != "DealScaled" || mDealPatch.GetParameters().Length != 10))
+                miss.Add("GemHits.DealScaled/10 erwartet, gebunden ist " + (mDealPatch != null ? mDealPatch.Name + "/" + mDealPatch.GetParameters().Length : "nichts"));
+            if (!mustPeriodic) miss.Add("GemHits.DealPeriodic nicht gepatcht (Effekt-Supports wirken nicht auf Schaden ueber Zeit)");
+            else if (msPov74 && (mDealPeriodicPatch == null || mDealPeriodicPatch.GetParameters().Length != 7))
+                miss.Add("GemHits.DealPeriodic/7 erwartet, gebunden ist DealPeriodic/" + (mDealPeriodicPatch != null ? mDealPeriodicPatch.GetParameters().Length.ToString() : "-"));
+            if (techByDef.Count > 0 && !mustAltAdd) miss.Add("AltAttacks.Add nicht gebunden (Waffen-Techniken ohne Angriff)");
+            // 2.4.4: GemRuntime.Shoot (neun Parameter ab PoV 7.5.0, acht davor)
+            if (mShootFx == null) miss.Add("GemRuntime.Shoot nicht gebunden (Hail of Shafts, Wraith Stars, Phantom Bows, Hraesvelg's Arrow und Twin Ravens ohne Wirkung)");
+            else if (!mustShootPatch) miss.Add("GemRuntime.Shoot nicht gepatcht (Effekt-Supports wirken nicht auf Geschosse)");
+            mustMissing = string.Join("; ", miss.ToArray());
+            return mustState = miss.Count == 0
+                ? "Pflichtziele gebunden: AltAttacks.Add" + (techByDef.Count > 0 ? "" : " (keine Technik angemeldet)") + ", " + dealTargets +
+                  ", GemRuntime.Shoot/" + mShootFx.GetParameters().Length
+                : "PFLICHTZIEL FEHLT: " + mustMissing + ". Die betroffene Wirkung fehlt im Spiel ohne weitere Meldung.";
+        }
         static int seBurning, sePoison, seFrost, seLightning;
 
         static void ZonesBegin() { zonesNow.Clear(); }
@@ -868,7 +922,12 @@ namespace Senfdeckel.PoVGemLevels
                     fLootCurrency = PovField(tLoot, "Currency");
                     fLootTables = PovField(tLoot, "Tables");
                     if (tCur != null) { fCurId = PovField(tCur, "Id"); fCurWeight = PovField(tCur, "Weight"); fCurFamily = PovField(tCur, "Family"); }
-                    if (tTab != null) { fTabId = PovField(tTab, "Id"); fTabEntries = PovField(tTab, "Entries"); }
+                    if (tTab != null)
+                    {
+                        fTabId = PovField(tTab, "Id"); fTabEntries = PovField(tTab, "Entries");
+                        fTabFirstKill = PovField(tTab, "FirstKill"); // 2.4.4: ab PoV 7.5.0, sonst null
+                        if (fTabFirstKill != null && fTabFirstKill.FieldType != typeof(bool)) fTabFirstKill = null;
+                    }
                     if (tEnt != null) { fEntId = PovField(tEnt, "Id"); fEntWeight = PovField(tEnt, "Weight"); }
                     MethodInfo mLoad = AccessTools.Method(tLoot, "Load", Type.EmptyTypes);
                     bool lootOk = mLoad != null && fLootCurrency != null && fLootTables != null && fCurId != null && fCurWeight != null &&
@@ -942,8 +1001,8 @@ namespace Senfdeckel.PoVGemLevels
                 Type tEv = AccessTools.TypeByName("PassiveTree.Gems.GemEvent");
                 // 2.0.0: Ueberladungen ueber die Parametertypen festlegen (PoV 7 hat neue Ueberladungen und Parameter)
                 mRun = AccessTools.Method(tRuntime, "Run", new[] { tNode, tEv, typeof(Player) });
-                MethodInfo mShoot = AccessTools.Method(tRuntime, "Shoot", new[] { typeof(GameObject), typeof(Player), typeof(Vector3), typeof(Vector3),
-                                                                             typeof(float), typeof(HitData), tNode, typeof(GameObject) });
+                MethodInfo mShoot = ShootOf(tRuntime, tNode); // 2.4.4: neun Parameter ab PoV 7.5.0, sonst acht (PoVGemLevels.Effects4.cs)
+                if (mShoot != null && !HasParams(mShoot, "h", "e")) mShoot = null; // ShootPrefix bindet h und e ueber den Namen
                 MethodInfo mDealCopy = AccessTools.Method(tHits, "DealCopy", new[] { typeof(Character), typeof(Player), typeof(HitData.DamageTypes),
                                                                                     typeof(Vector3), fNodeMods.FieldType, tNode });
                 Type tMeta = AccessTools.TypeByName("PassiveTree.Gems.MetaEnergy");
@@ -959,11 +1018,17 @@ namespace Senfdeckel.PoVGemLevels
                 if (mRun != null && mDeal != null && fDamageMore != null && fCooldownMore != null)
                 {
                     Try(failed, "GemRuntime.Run", delegate { harmony.Patch(mRun, Hm("RunPrefix"), Hm("RunPostfix")); runPatched = true; });
-                    Try(failed, "GemHits.Deal", delegate { harmony.Patch(mDeal, Hm("DealPrefix")); });
-                    if (mDealPeriodic != null) Try(failed, "GemHits.DealPeriodic", delegate { harmony.Patch(mDealPeriodic, Hm("DealOtherPrefix")); });
+                    // 2.4.0: Patch-Ziele sind die innersten Formen (PoV 7.4.0: DealScaled und DealPeriodic mit sieben Parametern);
+                    // genau ein Ziel je Familie, nie Huelle und innere Form zugleich (DealInnerOf, DealPeriodicInnerOf).
+                    mDealPatch = MustFind("GemHits.DealScaled", delegate { return DealInnerOf(tHits); }) ?? mDeal; // 2.4.2 (H9): ohne Abbruch
+                    MethodInfo perTarget = HasParams(mDealPeriodicPatch, "c", "d") ? mDealPeriodicPatch : mDealPeriodic;
+                    Try(failed, "GemHits." + mDealPatch.Name, delegate { harmony.Patch(mDealPatch, Hm("DealPrefix")); mustDeal = true; });
+                    if (perTarget != null) Try(failed, "GemHits.DealPeriodic", delegate { harmony.Patch(perTarget, Hm("DealOtherPrefix")); mustPeriodic = true; });
+                    dealTargets = "GemHits." + mDealPatch.Name + "/" + mDealPatch.GetParameters().Length + ", DealPeriodic/" +
+                                  (perTarget != null ? perTarget.GetParameters().Length.ToString() : "-");
                     if (mDealCopy != null) Try(failed, "GemHits.DealCopy", delegate { harmony.Patch(mDealCopy, Hm("DealOtherPrefix")); });
                     else failed.Add("GemHits.DealCopy fehlt (Effekt-Supports wirken nicht auf Kopien)");
-                    if (mShoot != null) Try(failed, "GemRuntime.Shoot", delegate { harmony.Patch(mShoot, Hm("ShootPrefix")); });
+                    if (mShoot != null) Try(failed, "GemRuntime.Shoot", delegate { harmony.Patch(mShoot, Hm("ShootPrefix")); mustShootPatch = true; });
                     else failed.Add("GemRuntime.Shoot fehlt (Effekt-Supports wirken nicht auf Geschosse)");
                     // 2.0.0: Trigger-Ruhezeit (Hair Trigger, Twin Echo, Last Stand) ueber PoVs Energie-Modell
                     if (mMetaCool != null && fNodeEffects != null)

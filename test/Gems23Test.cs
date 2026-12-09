@@ -195,10 +195,10 @@ public static class Gems23Test
         int stands = 0;
         foreach (string pov in povs)
         {
-            if (!(pov.Contains("7.2.") || pov.Contains("7.3."))) continue;
+            if (!(pov.Contains("7.2.") || pov.Contains("7.3.") || pov.Contains("7.4.") || pov.Contains("7.5.") || pov.Contains("pov750"))) continue;
             stands++;
             var m = ModuleDefinition.ReadModule(pov);
-            string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
+            string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : "7.2.x");
             Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
             Func<string, string, MethodDefinition> PM = (t, n) => { var td = T(t); return td != null ? td.Methods.FirstOrDefault(x => x.Name == n) : null; };
             Func<MethodDefinition, string> Sig = md => md == null ? "FEHLT" : md.ReturnType.Name + " " + md.Name + "(" + string.Join(", ", md.Parameters.Select(x => x.ParameterType.Name + " " + x.Name)) + ")";
@@ -265,7 +265,8 @@ public static class Gems23Test
             var wrong = cues.Where(c => EV(cue, c.Key) != c.Value).Select(c => c.Key).ToList();
             Ok(wrong.Count == 0, v + ": WaveFx.Cue-Zahlen der genutzten Effekte" + (wrong.Count > 0 ? " (anders: " + string.Join(",", wrong) + ")" : ""));
         }
-        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3."))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(stands > 0 || povs.Count == 0 || !povs.Any(x => (x.Contains("7.2.") || x.Contains("7.3.") || x.Contains("7.4.") || x.Contains("7.5.") || x.Contains("pov750"))), "PoV 7.2.x geprueft (" + stands + " Stand/Staende; aeltere PoV-Fassungen sind kein Ziel von 2.3)");
+        Ok(povs.All(x => x.Contains("7.0.") || x.Contains("7.1.") || x.Contains("server-pov7") || x.Contains("7.2.") || x.Contains("7.3.") || x.Contains("7.4.") || x.Contains("7.5.") || x.Contains("pov750")), "jede uebergebene PoV-Fassung am Pfad erkannt (2.4.4: eine unbekannte Fassung wird nicht still ausgelassen)");
 
         string managed = dirs.Select(d => Path.Combine(d, "assembly_valheim.dll")).FirstOrDefault(File.Exists);
         Ok(managed != null, "assembly_valheim.dll gefunden");
@@ -315,7 +316,8 @@ public static class Gems23Test
         Ok(Has(M("MarkBurstNow"), "GetCharactersInRange") && Seq(M("MarkBurstNow"), "ldarg.2", "GetCharactersInRange", 6), "Ausbruch der Marken sucht vom Fuss des Toten (wie 2.2.5)");
         Ok(Has(M("Brand23"), "EndBrand") && Has(M("BrandTick"), "Periodic23") && Has(M("BrandTick"), "mDeal") && Has(M("BrandTick"), "NearestFoe"),
            "Brands: Grenze beim Wirken, Niflheim ueber DealPeriodic, Thrudheim ueber Deal, Suche nach neuem Traeger");
-        Ok(Has(M("RavenHitPostfix"), "ForkDirs") && Has(M("RavenHitPostfix"), "mShootFx") && Has(M("RavenHitPostfix"), "mCastCopy") && Has(M("RavenHitPrefix"), "forks"),
+        // 2.4.4: der Schuss laeuft ueber den Helfer Shoot (neun Parameter ab PoV 7.5.0), bis 2.4.3 direkt ueber mShootFx.Invoke
+        Ok(Has(M("RavenHitPostfix"), "ForkDirs") && (Has(M("RavenHitPostfix"), "PoVGemLevelsPlugin::Shoot") || Has(M("RavenHitPostfix"), "mShootFx")) && Has(M("RavenHitPostfix"), "mCastCopy") && Has(M("RavenHitPrefix"), "forks"),
            "Twin Ravens: zwei Schuesse ueber PoVs Shoot, die Teile gabeln nicht wieder");
         Ok(Has(M("KissTick"), "TouchingFoe") && Has(M("MantleTick"), "FoesTouching") && Has(M("TouchingFoe"), "GetRadius") && Has(M("TouchingFoe"), "GetHeight"),
            "Draugr's Kiss und der kalte Boden messen bis zum Koerper der Kreatur (Radius, Hoehe), nicht nur zum Fuss");
@@ -383,7 +385,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
                 var reach = T("PassiveTree.AreaReach") != null ? T("PassiveTree.AreaReach").Methods.FirstOrDefault(x => x.Name == "Reaches" && x.Parameters.Count == 3) : null;
                 Ok(reach != null && reach.IsStatic && reach.ReturnType.Name == "Boolean" && reach.Parameters[0].ParameterType.Name == "Vector3" &&
@@ -431,7 +433,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
                 var stat = T("PassiveTree.Stat");
                 Func<string, long> SV = n => { var f = stat != null ? stat.Fields.FirstOrDefault(x => x.Name == n) : null; return f != null && f.HasConstant ? Convert.ToInt64(f.Constant) : -1; };
@@ -481,7 +483,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 Func<string, TypeDefinition> T = n => m.GetTypes().FirstOrDefault(x => x.FullName == n);
                 var kinds = T("PassiveTree.HitKinds"); var crit = T("PassiveTree.CriticalHits"); var prof = T("PassiveTree.WeaponProfile"); var tag = T("PassiveTree.HitTag");
                 Func<TypeDefinition, string, MethodDefinition> One = (t, n) => t != null ? t.Methods.FirstOrDefault(x => x.Name == n && x.IsStatic && x.Parameters.Count == 1 && x.Parameters[0].ParameterType.Name == "HitData") : null;
@@ -524,7 +526,7 @@ public static class Gems23Test
             foreach (string pov in povs)
             {
                 var m = ModuleDefinition.ReadModule(pov);
-                string v = "PoV " + (pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
+                string v = "PoV " + ((pov.Contains("7.5.") || pov.Contains("pov750")) ? "7.5.0" : pov.Contains("7.4.0") ? "7.4.0" : pov.Contains("7.3.0") ? "7.3.0" : pov.Contains("7.2.1") ? "7.2.1" : pov.Contains("7.1.2") ? "7.1.2" : pov.Contains("server-pov7") ? "7.0.2" : pov.Contains("7.0.3") ? "7.0.3" : "?");
                 var cwT = m.GetTypes().FirstOrDefault(x => x.FullName == "PassiveTree.Gems.GemCutWindow");
                 var lab = cwT != null ? cwT.Methods.FirstOrDefault(x => x.Name == "Label" && x.IsStatic) : null;
                 Ok(lab != null && Seq(lab, "ldc.i4.1", "TMP_Text::set_overflowMode(", 1), v + ": GemCutWindow.Label setzt den Ueberlauf jedes Textes auf Ellipsis (darum warnt auch die Trefferzahl, nicht nur CwOneLine)");

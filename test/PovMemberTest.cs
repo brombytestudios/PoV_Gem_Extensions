@@ -22,6 +22,7 @@ public static class PovMemberTest
     {
         public readonly HashSet<string> Fields = new HashSet<string>(), Props = new HashSet<string>();
         public readonly Dictionary<string, int> Methods = new Dictionary<string, int>();
+        public readonly Dictionary<string, List<string>> Sigs = new Dictionary<string, List<string>>(); // 2.4.4: Name -> Typlisten aller Formen
         public string Base;
     }
 
@@ -35,10 +36,38 @@ public static class PovMemberTest
     // "Typ::Name" -> Grund. Nur fuer Suchen, deren Typ das IL nicht hergibt und die einen fremden PoV-Typ gleichen Feldnamens treffen.
     static readonly Dictionary<string, string> Allow = new Dictionary<string, string>
     {
+        // 2.4.5 (PoV 7.5.1): GE sucht "Node" an GemText.Card(ItemData).ReturnType = GemText/GemCard (erst ab 7.3.0). In der
+        // Vergleichsfassung 7.2.1 gibt es GemCard nicht, der Test raet per Name HallsClassWindow/NodeHover; den Typ hat 7.5.1
+        // entfernt. GemCard.Node ist in 7.5.0 und 7.5.1 da (am IL gelesen, 09.12.2026).
+        { "PassiveTree.Encounters.Halls.HallsClassWindow/NodeHover::Node", "Namensgleichheit: GE meint GemText/GemCard.Node (ab PoV 7.3.0, in 7.5.1 vorhanden)" },
     };
 
     static int bad, cases;
     static bool verbose;
+    // 2.4.4 (Lehre aus PoV 7.5.0: GemRuntime.Shoot bekam einen neunten Parameter, der Test sah es nicht, weil er nur Namen zaehlte):
+    // -sigdir <Ordner> vergleicht die Typlisten aller von GE gesuchten PoV-Methoden mit der Liste dieser PoV-Fassung (gleiche MVID),
+    // sonst mit der neuesten Liste im Ordner; jeder Unterschied ist FALSCH. -sigwrite <Datei> schreibt die Liste neu (nach dem Gegenlesen).
+    static string sigDir, sigWrite;
+
+    static string SigsOf(Dictionary<string, TypeInfo> idx, string type, string name)
+    {
+        for (string t = type; t != null; )
+        {
+            TypeInfo ti;
+            if (!idx.TryGetValue(t, out ti)) return null;
+            List<string> l;
+            if (ti.Sigs.TryGetValue(name, out l)) return string.Join(" || ", l.OrderBy(x => x, StringComparer.Ordinal).ToArray());
+            t = ti.Base;
+        }
+        return null;
+    }
+
+    static Version FileVersion(string file)
+    {
+        Version v;
+        string n = Path.GetFileNameWithoutExtension(file);
+        return Version.TryParse(n.StartsWith("pov-") ? n.Substring(4) : n, out v) ? v : new Version(0, 0);
+    }
     static readonly List<string> dirs = new List<string>();
 
     static void Ok(bool ok, string what)
@@ -57,7 +86,14 @@ public static class PovMemberTest
                 var ti = new TypeInfo();
                 foreach (FieldDefinition f in t.Fields) ti.Fields.Add(f.Name);
                 foreach (PropertyDefinition p in t.Properties) ti.Props.Add(p.Name);
-                foreach (MethodDefinition me in t.Methods) { int n; ti.Methods.TryGetValue(me.Name, out n); ti.Methods[me.Name] = n + 1; }
+                foreach (MethodDefinition me in t.Methods)
+                {
+                    int n; ti.Methods.TryGetValue(me.Name, out n); ti.Methods[me.Name] = n + 1;
+                    List<string> sl;
+                    if (!ti.Sigs.TryGetValue(me.Name, out sl)) ti.Sigs[me.Name] = sl = new List<string>();
+                    sl.Add((me.IsStatic ? "static " : "") + me.ReturnType.FullName + " (" +
+                           string.Join(", ", me.Parameters.Select(x => x.ParameterType.FullName + " " + x.Name).ToArray()) + ")");
+                }
                 ti.Base = t.BaseType != null ? t.BaseType.FullName : null;
                 map[t.FullName] = ti;
             }
@@ -172,7 +208,13 @@ public static class PovMemberTest
     static int Main(string[] args)
     {
         if (args.Length < 3) { Console.WriteLine("Aufruf: PovMemberTest.exe <Plugin-DLL> <PoV neu> <PoV alt> [Suchordner mit Mono.Cecil.dll...] [-v]"); return 2; }
-        for (int i = 3; i < args.Length; i++) { if (args[i] == "-v") verbose = true; else dirs.Add(args[i]); }
+        for (int i = 3; i < args.Length; i++)
+        {
+            if (args[i] == "-v") verbose = true;
+            else if (args[i] == "-sigdir" && i + 1 < args.Length) sigDir = args[++i];     // 2.4.4: Typlisten vergleichen
+            else if (args[i] == "-sigwrite" && i + 1 < args.Length) sigWrite = args[++i]; // 2.4.4: Typlisten dieser PoV-Fassung schreiben
+            else dirs.Add(args[i]);
+        }
         AppDomain.CurrentDomain.AssemblyResolve += delegate(object s, ResolveEventArgs e)
         {
             string n = new System.Reflection.AssemblyName(e.Name).Name + ".dll";
@@ -269,7 +311,7 @@ public static class PovMemberTest
         int fields = lookups.Count(x => x.Kind == "Feld"), viaPf = lookups.Count(x => x.Via == "PovField");
         Ok(rawField == 0, "kein AccessTools.Field mehr in GE (" + rawField + (rawField > 0 ? ": " + string.Join(", ", rawWhere.Take(6).ToArray()) : "") + "), " +
                           viaPf + " Suchen ueber PovField");
-        Ok(fields > 200, "Feld-Suchen gefunden: " + fields);
+        Ok(fields > 150, "Feld-Suchen gefunden: " + fields + " (2.4.0: ohne die Stab-Zauber, bis 2.3.6 ueber 200)");
 
         // ---------------------------------------------------------------- (2)
         Console.WriteLine("(2) Felder: alt gegen neu");
@@ -322,6 +364,7 @@ public static class PovMemberTest
         Console.WriteLine("(3) Methoden: alt gegen neu");
         int mSame = 0, mForeign = 0, mUnres = 0, mPairs = 0, mMore = 0;
         var seenM = new HashSet<string>();
+        var sigPairs = new SortedSet<string>(StringComparer.Ordinal);
         foreach (Lookup l in lookups.Where(x => x.Kind == "Methode"))
         {
             if (l.Name == null) continue;
@@ -339,6 +382,7 @@ public static class PovMemberTest
                 int a = MethodCount(alt, t, l.Name), n = MethodCount(neu, t, l.Name);
                 string key = t + "::" + l.Name;
                 mPairs++;
+                if (n > 0) sigPairs.Add(key); // 2.4.4: fuer den Typlisten-Vergleich (5)
                 if (a <= 0) continue; // in alt nicht da: optionale Bindung
                 if (n <= 0)
                 {
@@ -371,6 +415,84 @@ public static class PovMemberTest
         {
             var hits = povIds.Where(s => geStrings.Contains(s)).ToList();
             Ok(hits.Count == 0, "GE nennt keine der " + povIds.Count + " Raben-Gem-Ids aus RavenGems (alt und neu)" + (hits.Count > 0 ? ": " + string.Join(", ", hits.ToArray()) : ""));
+        }
+
+        // ---------------------------------------------------------------- (5) Typlisten (2.4.4)
+        if (sigDir != null || sigWrite != null)
+        {
+            Console.WriteLine("(5) Typlisten der von GE gesuchten PoV-Methoden");
+            string mvid, povVer = "?", geVer = "?";
+            using (ModuleDefinition pm = ModuleDefinition.ReadModule(args[1]))
+            {
+                mvid = pm.Mvid.ToString();
+                TypeDefinition pp = pm.GetType("PassiveTree.Plugin");
+                FieldDefinition vf = pp != null ? pp.Fields.FirstOrDefault(f => f.Name == "VERSION" && f.HasConstant) : null;
+                if (vf != null) povVer = (string)vf.Constant;
+            }
+            using (ModuleDefinition gm = ModuleDefinition.ReadModule(args[0]))
+            {
+                TypeDefinition gp = gm.GetType("Senfdeckel.PoVGemLevels.PoVGemLevelsPlugin");
+                FieldDefinition gf = gp != null ? gp.Fields.FirstOrDefault(f => f.Name == "PluginVersion" && f.HasConstant) : null;
+                if (gf != null) geVer = (string)gf.Constant;
+            }
+            var now = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string key in sigPairs)
+            {
+                int cut = key.IndexOf("::", StringComparison.Ordinal);
+                string sg = SigsOf(neu, key.Substring(0, cut), key.Substring(cut + 2));
+                if (sg != null) now[key] = sg;
+            }
+            Ok(now.ContainsKey("PassiveTree.Gems.GemRuntime::Shoot"), "GemRuntime.Shoot ist unter den " + now.Count + " erfassten Paaren (Typ, Methode)");
+            if (sigWrite != null)
+            {
+                var lines = new List<string>
+                {
+                    "# Typlisten der PoV-Methoden, die PoV Gem Extensions sucht (Typ::Methode<TAB>alle Formen, mit ' || ' getrennt).",
+                    "# Geschrieben von PovMemberTest -sigwrite, nicht von Hand aendern. Vergleich: PovMemberTest -sigdir <Ordner>.",
+                    "# pov " + povVer + " mvid " + mvid + " ge " + geVer
+                };
+                foreach (KeyValuePair<string, string> kv in now) lines.Add(kv.Key + "\t" + kv.Value);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(sigWrite)));
+                File.WriteAllLines(sigWrite, lines.ToArray(), new System.Text.UTF8Encoding(false));
+                Console.WriteLine("         geschrieben: " + sigWrite + " (" + now.Count + " Paare, PoV " + povVer + ", MVID " + mvid + ")");
+            }
+            else
+            {
+                string[] files = Directory.Exists(sigDir) ? Directory.GetFiles(sigDir, "pov-*.txt") : new string[0];
+                string pick = null;
+                bool exact = false;
+                foreach (string f in files)
+                    if (File.ReadLines(f).Take(4).Any(x => x.StartsWith("# pov ") && x.Contains(" mvid " + mvid + " "))) { pick = f; exact = true; }
+                if (pick == null && files.Length > 0) pick = files.OrderBy(FileVersion).Last();
+                Ok(pick != null, pick == null ? "keine Typliste in " + sigDir + " (erst mit -sigwrite schreiben)"
+                                 : exact ? "Typliste fuer genau diese PoV-DLL: " + Path.GetFileName(pick)
+                                 : "keine Typliste fuer diese PoV-DLL (MVID " + mvid + "); Vergleich mit der neuesten, " + Path.GetFileName(pick) + ": jeder Unterschied muss gelesen werden");
+                if (pick != null)
+                {
+                    var was = new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (string line in File.ReadAllLines(pick))
+                    {
+                        if (line.Length == 0 || line[0] == '#') continue;
+                        int tab = line.IndexOf('\t');
+                        if (tab > 0) was[line.Substring(0, tab)] = line.Substring(tab + 1);
+                    }
+                    int equal = 0, differ = 0, missing = 0;
+                    foreach (KeyValuePair<string, string> kv in now)
+                    {
+                        string old;
+                        if (!was.TryGetValue(kv.Key, out old))
+                        {
+                            missing++;
+                            Ok(false, kv.Key + ": von GE gesucht, steht nicht in der Typliste (" + kv.Value + ")");
+                            continue;
+                        }
+                        if (old == kv.Value) { equal++; continue; }
+                        differ++;
+                        Ok(false, kv.Key + ": Typliste anders. Liste: " + old + " | PoV jetzt: " + kv.Value);
+                    }
+                    Ok(differ == 0 && missing == 0, "Typlisten: " + equal + " Paare gleich, " + differ + " anders, " + missing + " ohne Eintrag (" + (was.Count - equal - differ) + " Eintraege der Liste sucht GE nicht mehr)");
+                }
+            }
         }
 
         Console.WriteLine(cases + " Faelle, " + bad + " FALSCH");

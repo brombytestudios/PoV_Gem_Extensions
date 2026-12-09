@@ -135,7 +135,9 @@ namespace Senfdeckel.PoVGemLevels
         static readonly Dictionary<string, object> techDefById = new Dictionary<string, object>();
         static readonly Dictionary<string, object> techProvById = new Dictionary<string, object>();
         static MethodInfo mHandGem, mHandTech, mHandPlain, mHandIsFists, mNodeOfAttack, mCostOfNode, mCostOfAttack;
-        static FieldInfo fProvAnimSpeed; // fProvId und mAltMadeBy stehen in MsStaves (2.1.2)
+        static FieldInfo fProvAnimSpeed;
+        static MethodInfo mAltMadeBy; // 2.4.0: aus MsStaves.cs hierher (auch Gems23C.cs)
+        static FieldInfo fProvId;
         static FieldInfo fCurAttack; // Humanoid.m_currentAttack (C# 5: kein FieldRef)
         static bool destinyOn, doomOn, damnOn;
         static float lastStrikeAt = -10f;
@@ -268,7 +270,7 @@ namespace Senfdeckel.PoVGemLevels
 
             // Angriffe: Provider wie PoVs Final Palm
             int provs = 0;
-            MethodInfo mAdd = tAltT != null && tProv != null ? AccessTools.Method(tAltT, "Add", new[] { tProv }) : null;
+            MethodInfo mAdd = AltAddOf(tAltT, tProv); // 2.4.0: PoV 7.4.0 hat Add(Provider, bool refresh = true)
             if (techByDef.Count > 0)
             {
                 if (mHandTech == null || mAdd == null || mAltMadeBy == null || fProvId == null || fCurAttack == null)
@@ -297,7 +299,8 @@ namespace Senfdeckel.PoVGemLevels
                                 float s = spec.AnimSpeed;
                                 fProvAnimSpeed.SetValue(prov, (Func<Attack, float>)delegate (Attack a) { return s; });
                             }
-                            mAdd.Invoke(null, new[] { prov });
+                            mAdd.Invoke(null, PadArgs(mAdd, new object[] { prov }));
+                            mustAltAdd = true; // 2.4.2: Pflichtziel AltAttacks.Add gebunden (MustCheck)
                             techProvById[spec.Id] = prov;
                             provs++;
                         });
@@ -563,8 +566,8 @@ namespace Senfdeckel.PoVGemLevels
                 Pos = pos, Until = Time.time + Mathf.Clamp(P(def, "duration"), 0.5f, 10f), Next = Time.time, Radius = Radius(e, P(def, "radius")),
                 Push = P(def, "push"), D = d, Node = e, Me = me, Rank = rank
             };
-            Wave(100, pos, G22Rt.hole.Radius, false);                     // WhirlStart
-            Wave(CueGemCurse, pos + Vector3.up * 0.5f, G22Rt.hole.Radius, true);
+            // 2.4.1: neues Aussehen (PoVGemLevels.HoleFx.cs) statt WhirlStart und GemCurse; ein RPC an alle, jeder Client zeichnet selbst
+            HoleFxSend(pos, G22Rt.hole.Radius, G22Rt.hole.Until - Time.time);
             log.LogInfo("[Gem-Diag] Black Hole L" + rank + ": offen am Zielpunkt, " + (G22Rt.hole.Until - Time.time).ToString("0.#") + " s, Radius " +
                         G22Rt.hole.Radius.ToString("0.#") + " m, Geist je Puls " + d.GetTotalDamage().ToString("0.#") + ", " + EffectCost(e));
         }
@@ -573,7 +576,9 @@ namespace Senfdeckel.PoVGemLevels
         {
             HoleState h = G22Rt.hole;
             if (h == null) return;
-            if (h.Me == null || h.Me.IsDead() || Time.time > h.Until) { CloseHole("Ende"); return; }
+            // 2.4.1: der Tod des Wirkenden ist ein vorzeitiges Ende (das Bild stuerzt dann bei allen ein); Werte und Pulse wie bisher
+            if (h.Me == null || h.Me.IsDead()) { CloseHole("Tod"); return; }
+            if (Time.time > h.Until) { CloseHole("Ende"); return; }
             if (Time.time < h.Next) return;
             h.Next = Time.time + HolePulse;
             h.Pulses++;
@@ -587,7 +592,7 @@ namespace Senfdeckel.PoVGemLevels
                     h.Hits++;
                     h.Dealt += h.D.GetTotalDamage();
                 }
-            Wave(101, h.Pos, h.Radius * 0.6f, false); // WhirlTick
+            // 2.4.1: kein WhirlTick mehr (der Puls-Ring laeuft im Bild von selbst im Takt von HolePulse)
         }
 
         static void CloseHole(string why)
@@ -595,7 +600,8 @@ namespace Senfdeckel.PoVGemLevels
             HoleState h = G22Rt.hole;
             G22Rt.hole = null;
             if (h == null) return;
-            Wave(CueRecoil, h.Pos, 1f, false);
+            // 2.4.1: am regulaeren Ende endet das Bild von selbst; vorzeitig ("ersetzt", "Tod") stuerzt es auf Zuruf ein
+            if (why != "Ende") HoleFxSend(h.Pos, 0f, 0f);
             GemDiag("Black Hole", h.Rank, "Zauber ueber Trigger (" + why + ", " + h.Pulses + " Pulse)", h.Hits, h.Dealt,
                     "Sog " + h.Push.ToString("0") + " je Puls");
         }
@@ -885,6 +891,7 @@ namespace Senfdeckel.PoVGemLevels
 
         static void Gems22Tick()
         {
+            EnsureHoleRpc(); // 2.4.1: auch wer nie Black Hole wirkt, muss das Bild der anderen empfangen
             if (gems22Pending.Count > 0)
             {
                 var now = new List<Action>(gems22Pending);

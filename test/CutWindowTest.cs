@@ -366,9 +366,13 @@ public static class CutWindowTest
            def.Fields.Any(f => f.Name == "Role" && f.FieldType.Name == "Role") && def.Fields.Any(f => f.Name == "Curse" && f.FieldType.Name == "String"),
            ver + ": Role Trigger 0, Effect 1, Support 2, Aura 3, Technique 4; GemDef.Role und GemDef.Curse");
         var isCurse = def.Methods.FirstOrDefault(x => x.Name == "get_IsCurse"); var isSpell = def.Methods.FirstOrDefault(x => x.Name == "get_IsSpell"); var isAura = def.Methods.FirstOrDefault(x => x.Name == "get_IsAura");
-        Ok(isCurse != null && Seq(isCurse, "ldfld:GemDef::Curse", "ldnull") && isSpell != null && Seq(isSpell, "ldfld:GemDef::Role", "ldc.i4.1", "get_IsCurse") &&
+        // 2.4.0: ab PoV 7.4.0 ist IsSpell = IsCastSpell (Effect ohne Curse, die alte Regel) ODER IsAuraSkill (Aura mit Tag Spell:
+        // Answering Heat). GE hat keinen Aura-Skill; fuer die eigenen Gems bleibt die Einteilung dieselbe.
+        var isCast = def.Methods.FirstOrDefault(x => x.Name == "get_IsCastSpell");
+        bool spell74 = isSpell != null && isCast != null && Seq(isSpell, "get_IsCastSpell", "get_IsAuraSkill") && Seq(isCast, "ldfld:GemDef::Role", "ldc.i4.1", "get_IsCurse");
+        Ok(isCurse != null && Seq(isCurse, "ldfld:GemDef::Curse", "ldnull") && isSpell != null && (spell74 || Seq(isSpell, "ldfld:GemDef::Role", "ldc.i4.1", "get_IsCurse")) &&
            isAura != null && Seq(isAura, "ldfld:GemDef::Role", "ldc.i4.3"),
-           ver + ": IsCurse = Curse != null, IsSpell = Effect ohne Curse, IsAura = Rolle Aura (daraus Curse, Spell, Aura)");
+           ver + ": IsCurse = Curse != null, IsSpell = Effect ohne Curse" + (spell74 ? " (IsCastSpell) oder Aura-Skill" : "") + ", IsAura = Rolle Aura (daraus Curse, Spell, Aura)");
         var inCat = w.Methods.FirstOrDefault(x => x.Name == "In");
         Ok(inCat != null && Seq(inCat, "ldfld:GemDef::Role", "ldc.i4.4", "get_IsSpell", "ldfld:GemDef::Role", "ldc.i4.2", "ldfld:GemDef::Role", "ldc.i4.0", "get_IsAura", "get_IsCurse"),
            ver + ": PoVs Fenster teilt nach denselben Merkmalen ein (In: Technique, IsSpell, Support, Trigger, IsAura, IsCurse)");
@@ -392,7 +396,9 @@ public static class CutWindowTest
         var staff = spells.Methods.FirstOrDefault(x => x.Name == "Staff" && x.Parameters.Count == 1);
         // 2.3.5: ab PoV 7.3.0 ruft MayCast SpellGems.Caster (Stab oder Zepter); GE zeigt fuer Zepter noch keinen Waffen-Chip (spaeterer Umfang)
         var caster = spells.Methods.FirstOrDefault(x => x.Name == "Caster" && x.Parameters.Count == 1);
-        bool viaCaster = caster != null && mayCast != null && Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Caster") &&
+        // 2.4.0: ab PoV 7.4.0 fragt MayCast IsCastSpell statt IsSpell (ein Aura-Skill wird nicht von Hand gezaubert)
+        bool viaCaster = caster != null && mayCast != null && (Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Caster") ||
+                                                              Seq(mayCast, "get_IsCastSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Caster")) &&
                          Seq(caster, "call:SpellGems::Staff", "call:SpellGems::Sceptre");
         Ok(mayCast != null && anyW != null && staff != null && (viaCaster || Seq(mayCast, "get_IsSpell", "ldfld:GemDef::Replaces", "call:SpellGems::AnyWeapon", "call:SpellGems::Staff")) &&
            Seq(staff, "ldfld:WeaponProfile::Kind", "ldc.i4.s:10", "sub", "ldc.i4.1", "bgt") && def.Fields.Any(f => f.Name == "CastWith" && f.FieldType.IsArray),
@@ -683,16 +689,23 @@ public static class CutWindowTest
         };
         foreach (var t in pov.Types) scan(t);
         string loc = Path.Combine(Path.GetDirectoryName(path), "Localization");
-        int files = 0, hits = 0;
+        int files = 0, hits = 0, povKey = 0;
         if (Directory.Exists(loc))
             foreach (var f in Directory.GetFiles(loc, "*.txt"))
             {
                 files++;
                 foreach (var l in File.ReadAllLines(f))
+                {
                     if (l.StartsWith("@gem.prop.compatible-supports") || l.StartsWith("@gem.prop.supportedby")) hits++;
+                    if (l.StartsWith("@gem.ui.supported")) povKey++;
+                }
             }
-        Ok(has && !ours && hits == 0, "PoV " + ver + ": eigene Zeile ueber gem.ui.supported, kein 'Compatible supports' in PoV, " +
-           files + " Sprachdateien ohne unseren alten/neuen Schluessel (" + hits + ")");
+        // 2.4.5: PoV 7.5.1 hat seine "Supported by"-Zeile ganz entfernt (kein gem.ui.supported im IL und in keiner Sprachdatei).
+        // Unsere Zeile "Compatible supports (n)" haengt nicht davon ab (AddSupportedBy haengt sie an GemText.Rows an). Gilt nur,
+        // wenn der Schluessel konsistent weg ist; ein halber Stand (IL weg, Sprachdatei da oder umgekehrt) bleibt FALSCH.
+        bool gone = !has && povKey == 0 && files > 0;
+        Ok((has || gone) && !ours && hits == 0, "PoV " + ver + ": " + (gone ? "keine eigene 'Supported by'-Zeile mehr (ab 7.5.1, gem.ui.supported in IL und Sprachdateien weg)"
+           : "eigene Zeile ueber gem.ui.supported") + ", kein 'Compatible supports' in PoV, " + files + " Sprachdateien ohne unseren alten/neuen Schluessel (" + hits + ")");
     }
 
     static void NowIl(string plugin)
@@ -734,8 +747,12 @@ public static class CutWindowTest
         var m = ModuleDefinition.ReadModule(path);
         var au = m.GetType("PassiveTree.Gems.GemAuras");
         var st = au.Methods.First(x => x.Name == "Strength" && x.Parameters.Count == 1);
-        Ok(Seq(st, "call:GemCast::With", "call:Auras::Strength", "ldfld:SupportMods::EffectInc", "add", "mul", "get_Rank", "call:GemCatalog::Rank", "mul"),
-           "PoV " + ver + ": GemAuras.Strength = Auras.Strength(GemCast.With(node)) x (1 + Supports EffectInc) x Rank(1, node.Rank)");
+        // 2.4.0: PoV 7.4.0 hat den ersten Teil nach GemAuras.EffectStrength gezogen; die Formel ist dieselbe
+        var est = au.Methods.FirstOrDefault(x => x.Name == "EffectStrength" && x.Parameters.Count == 1);
+        bool split = est != null && Seq(est, "call:GemCast::With", "call:Auras::Strength", "ldfld:SupportMods::EffectInc", "add", "mul") &&
+                     Seq(st, "call:GemAuras::EffectStrength", "get_Rank", "call:GemCatalog::Rank", "mul");
+        Ok(split || Seq(st, "call:GemCast::With", "call:Auras::Strength", "ldfld:SupportMods::EffectInc", "add", "mul", "get_Rank", "call:GemCatalog::Rank", "mul"),
+           "PoV " + ver + ": GemAuras.Strength = Auras.Strength(GemCast.With(node)) x (1 + Supports EffectInc) x Rank(1, node.Rank)" + (split ? " (ueber EffectStrength)" : ""));
         var pulse = au.Methods.First(x => x.Name == "Pulse" && x.Parameters.Count == 1);
         var ins = pulse.Body.Instructions.ToList();
         int si = ins.FindIndex(i => i.OpCode.Code == Code.Call && ("" + i.Operand).Contains("GemAuras::Strength"));

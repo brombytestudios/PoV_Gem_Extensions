@@ -41,7 +41,8 @@ namespace Senfdeckel.PoVGemLevels
         internal static readonly bool[] StarkadMorePcts = { false, true };
         internal const float ShardSpeed = 30f, ShardTouch = 0.9f, ShardFan = 12f, BallDelay = 0.45f, BallGap = 0.08f, BallArc = 3f,
                              FylgjaFast = 28f, FylgjaSlow = 7f, FylgjaTouch = 1.1f, FylgjaCatch = 1.2f, FylgjaMaxAge = 6f, FylgjaFan = 14f,
-                             HraesSpeed = 24f, HraesFlight = 0.55f, HraesStamina = 10f, ThunderGap = 0.1f;
+                             HraesSpeed = 24f, HraesFlight = 0.55f, HraesStamina = 10f, ThunderGap = 0.1f,
+                             ThunderBypassWindow = 6f; // 2.4.5: Umgehung nur bis 6 s nach dem Abschuss
         const int CueCrystalShatter = 10, CueEmberTrail = 29, CueThrow = 35, CueGemFireBurst = 37, CueRecallCatch = 57, CueBladeLaunch = 59,
                   CueBladeLaunchFire = 60, CueBladeLaunchFrost = 61, CueBladeEndFrost = 75, CueFanLaunch = 88;
 
@@ -161,7 +162,12 @@ namespace Senfdeckel.PoVGemLevels
 
         // ---------------------------------------------------------------- Zustand
 
-        sealed class ShotInfo { public string Id, Cost; public object Node; public int Rank; public bool Done; }
+        sealed class ShotInfo
+        {
+            public string Id, Cost; public object Node; public int Rank; public bool Done;
+            public float At;                                                     // 2.4.5: Zeit des Abschusses (Fenster der Umgehung)
+            public readonly HashSet<Character> Leaped = new HashSet<Character>(); // 2.4.5: Thunder Shaft hoechstens ein Blitz je Schuss und Ziel
+        }
         sealed class VolleyState
         {
             public Player Me; public object Node; public int Rank, Live, Hits, Count; public float Dealt, Blow, Share, Reach; public string Cost, Target;
@@ -186,6 +192,7 @@ namespace Senfdeckel.PoVGemLevels
             internal static readonly List<RepeatJob> repeats = new List<RepeatJob>();
             internal static readonly Dictionary<Character, float> thunderAt = new Dictionary<Character, float>();
             internal static ShotInfo firing, flying;
+            internal static bool thunderBypassOn; // 2.4.5: Projectile.OnHit-Postfix gebunden (Startzeile)
             internal static Attack volleyAttack, jokullAttack, speedAttack, repeatAttack;
             internal static readonly HashSet<Character> repeatSeen = new HashSet<Character>();
             internal static int solidMask;
@@ -374,7 +381,7 @@ namespace Senfdeckel.PoVGemLevels
                     Try(failed, "Projectile.Setup (2.3 C)", delegate { harmony.Patch(mSetup, null, Hm("Setup23CPostfix")); });
                     var first = Hm("Shot23CHitPrefix");
                     first.priority = Priority.First; // das Geschoss ist bekannt, bevor irgendein Patch daraus trifft
-                    Try(failed, "Projectile.OnHit (2.3 C)", delegate { harmony.Patch(mOnHit, prefix: first, postfix: Hm("Shot23CHitPostfix"), finalizer: Hm("Shot23CHitFinalizer")); });
+                    Try(failed, "Projectile.OnHit (2.3 C)", delegate { harmony.Patch(mOnHit, prefix: first, postfix: Hm("Shot23CHitPostfix"), finalizer: Hm("Shot23CHitFinalizer")); G23CRt.thunderBypassOn = true; });
                 }
             }
             if (starkadOn)
@@ -476,7 +483,7 @@ namespace Senfdeckel.PoVGemLevels
                 ShotInfo fly = G23CRt.flying;
                 if (fly != null)
                 {
-                    if (fly.Id == ThunderId && hit.m_ranged) ThunderLeap(me, __instance, hit, fly);
+                    if (fly.Id == ThunderId && hit.m_ranged) ThunderLeap(me, __instance, CombatTotal(hit.m_damage), fly, false);
                     return;
                 }
                 if (hit.m_ranged) return;
@@ -503,17 +510,22 @@ namespace Senfdeckel.PoVGemLevels
 
         // ---------------------------------------------------------------- Thunder Shaft
 
-        static void ThunderLeap(Player me, Character target, HitData hit, ShotInfo fly)
+        // 2.4.5: shot = Schaden des Schusses (alter Weg: fertiger Treffer nach PoVs Skalierung; Umgehung: Schaden des Geschosses vor
+        // PoVs Skalierung). bypass nur fuer die Diag-Zeile. Beide Wege teilen ShotInfo.Leaped: hoechstens ein Blitz je Schuss und Ziel,
+        // also kein doppelter Blitz, falls PoV spaeter wieder Character.Damage im OnHit liefert (dann kommt der alte Weg zuerst).
+        static void ThunderLeap(Player me, Character target, float shot, ShotInfo fly, bool bypass)
         {
             object def;
-            if (!techDefById.TryGetValue(ThunderId, out def) || mDealCopy == null) return;
+            if (!techDefById.TryGetValue(ThunderId, out def) || mDealCopy == null || target == null || fly == null) return;
+            if (fly.Leaped.Contains(target)) return; // 2.4.5: dieser Schuss hat dieses Ziel schon
             float lastAt;
             if (G23CRt.thunderAt.TryGetValue(target, out lastAt) && Time.time - lastAt < ThunderGap) return; // ein Blitz je Pfeil und Ziel
             if (G23CRt.thunderAt.Count > 64) G23CRt.thunderAt.Clear();
             G23CRt.thunderAt[target] = Time.time;
+            fly.Leaped.Add(target);
             int targets = Mathf.Clamp(Mathf.RoundToInt(P(def, "targets")), 1, 12);
             // Ohne Radius(...): Thunder Shaft traegt kein Tag Area, PoV 7.2 liesse den Umkreis ohnehin, wie er ist
-            float r = Mathf.Clamp(P(def, "radius"), 1f, 30f), share = FxNow(def, "share", fly.Rank, null, fly.Node, null), shot = CombatTotal(hit.m_damage);
+            float r = Mathf.Clamp(P(def, "radius"), 1f, 30f), share = FxNow(def, "share", fly.Rank, null, fly.Node, null);
             var d = new HitData.DamageTypes();
             d.m_lightning = shot * share;
             Vector3 from = target.GetCenterPoint(), foot = target.transform.position;
@@ -525,9 +537,45 @@ namespace Senfdeckel.PoVGemLevels
                 if (mBoltShow != null) gems22Pending.Add(delegate { if (next != null) { try { mBoltShow.Invoke(null, new object[] { from, next.GetCenterPoint() }); } catch (Exception) { } } });
                 CopyLater(next, me, d, from, fly.Node, -1);
             }
-            GemDiag("Thunder Shaft", fly.Rank, "Bogenschuss trifft " + Utils.GetPrefabName(target.gameObject), to.Count, d.m_lightning * to.Count,
+            GemDiag("Thunder Shaft", fly.Rank, "Bogenschuss trifft " + Utils.GetPrefabName(target.gameObject) + (bypass ? " (Umgehung)" : ""), to.Count, d.m_lightning * to.Count,
                     fly.Cost + ", Schuss " + shot.ToString("0.#", Inv) + ", Blitz je Ziel " + d.m_lightning.ToString("0.#", Inv) + " (" + Pct(share) + "), bis zu " + targets +
                     " Ziele, Umkreis " + r.ToString("0.#", Inv) + " m" + HiddenNote(hid));
+        }
+
+        // 2.4.5 (PoV 7.5.x, Entscheidung des Nutzers 09.12.2026 "Jetzt blind reparieren"): Unter PoV 7.5.0 kam fuer den Thunder-Shaft-Pfeil
+        // kein Character.Damage mehr, waehrend G23CRt.flying gesetzt war (Autopilot 09.12.2026 12:21: 27 Schuesse, Troll verlor Leben,
+        // keine Zeile). Umgehung im Projectile.OnHit-Postfix: der Pfeil selbst (nicht G23CRt.flying, das ein anderes OnHit dazwischen
+        // geleert haben kann) wird in G23CRt.shots nachgeschlagen. Nur Pfeile des Thunder-Shaft-Angriffs (Fire23CPrefix), nur der
+        // Collider eines lebenden Gegners (kein Spieler, BaseAI.IsEnemy), kein Wasser, hoechstens ein Blitz je Schuss und Ziel
+        // (ShotInfo.Leaped, gemeinsam mit dem alten Weg), nur bis ThunderBypassWindow nach dem Abschuss. Hraesvelg, Gungnir und
+        // gewoehnliche Boegen sind nie in G23CRt.shots mit ThunderId und loesen nie aus.
+        internal static bool ThunderBypassOk(string id, bool enemy, bool water, bool alreadyLeaped, float age)
+        {
+            return id == ThunderId && enemy && !water && !alreadyLeaped && age >= 0f && age <= ThunderBypassWindow;
+        }
+
+        static void ThunderBypass(Projectile p, Collider collider, bool water)
+        {
+            if (p == null || collider == null || G23CRt.shots.Count == 0) return;
+            ShotInfo t;
+            if (!G23CRt.shots.TryGetValue(p, out t) || t == null || t.Id != ThunderId) return;
+            try
+            {
+                Player me = Player.m_localPlayer;
+                if (me == null || me.IsDead() || !Tier23On(ThunderId)) return;
+                Character c = collider.GetComponentInParent<Character>();
+                bool enemy = c != null && !(c is Player) && !c.IsDead() && BaseAI.IsEnemy(me, c);
+                if (!ThunderBypassOk(t.Id, enemy, water, enemy && t.Leaped.Contains(c), Time.time - t.At)) return;
+                ThunderLeap(me, c, CombatTotal(p.m_damage), t, true);
+            }
+            catch (Exception e) { Fail("Thunder Shaft (Umgehung)", e); }
+        }
+
+        internal static string ThunderBypassInfo()
+        {
+            return G23CRt.thunderBypassOn
+                ? "Thunder Shaft 2.4.5: Umgehung fuer PoV 7.5 an (Projectile.OnHit-Postfix)"
+                : "Thunder Shaft 2.4.5: Umgehung aus (Projectile.OnHit nicht gepatcht)";
         }
 
         // ---------------------------------------------------------------- Geschosse der Techniken: Abschuss, Einschlag
@@ -546,7 +594,7 @@ namespace Senfdeckel.PoVGemLevels
                 if (t == null || (t.Id != ThunderId && t.Id != HraesId && t.Id != GungnirId) || !Tier23On(t.Id)) return;
                 ItemDrop.ItemData w = me.GetCurrentWeapon();
                 object node = NodeOfTech(__instance, prov, w);
-                G23CRt.firing = new ShotInfo { Id = t.Id, Node = node, Rank = RankOfNode(node), Cost = AttackCost(__instance, w) };
+                G23CRt.firing = new ShotInfo { Id = t.Id, Node = node, Rank = RankOfNode(node), Cost = AttackCost(__instance, w), At = Time.time };
             }
             catch (Exception e) { Fail("Schuss 2.3 C", e); }
         }
@@ -599,6 +647,7 @@ namespace Senfdeckel.PoVGemLevels
         {
             ShotInfo s = G23CRt.flying;
             G23CRt.flying = null;
+            ThunderBypass(__instance, collider, water); // 2.4.5: vor allem anderen, unabhaengig von G23CRt.flying und m_didHit
             if (s == null || __instance == null) return;
             try
             {
@@ -640,7 +689,7 @@ namespace Senfdeckel.PoVGemLevels
                 {
                     var h = ShotHit(s.Node, me, d, origin, dir);
                     if (h == null) continue;
-                    var p = mShootFx.Invoke(null, new object[] { prefab, me, origin, dir, HraesSpeed, h, s.Node, struck != null ? struck.gameObject : null }) as Projectile;
+                    var p = Shoot(prefab, me, origin, dir, HraesSpeed, h, s.Node, struck != null ? struck.gameObject : null);
                     if (p == null) continue;
                     EtherealShot(p);
                     NoItem(p); // auch beim Rueckfall auf das echte Pfeil-Prefab: nichts auf den Boden

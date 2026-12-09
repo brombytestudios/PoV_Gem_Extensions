@@ -160,25 +160,35 @@ namespace Senfdeckel.PoVGemLevels
                         allLootRows.Add(new KeyValuePair<object, List<object>>(mine, kv.Value));
                     }
                     // Beute-Tabellen
-                    var tabs = fLootTables.GetValue(null) as IList;
-                    if (tabs != null)
-                        foreach (object t in tabs)
-                        {
-                            var entries = t != null ? fTabEntries.GetValue(t) as IList : null;
-                            if (entries == null) continue;
-                            var olds = new List<object>();
-                            foreach (object e in entries)
-                                if (e != null && IsOldUncut(fEntId.GetValue(e) as string)) olds.Add(e);
-                            if (olds.Count == 0) continue;
-                            object own = Clone(olds[0]);
-                            fEntId.SetValue(own, UncutAll);
-                            entries.Add(own);
-                            allLootRows.Add(new KeyValuePair<object, List<object>>(own, olds));
-                        }
+                    MergeUncutTables(fLootTables.GetValue(null) as IList);
                 }
                 ApplyUncutLoot();
             }
             catch (Exception e) { Fail("Uncut Gem im Loot", e); }
+        }
+
+        // Je Beute-Tabelle mit alten Rohsteinen eine eigene Zeile "Uncut Gem" (Gewichte setzt ApplyUncutLoot). Eigene Methode seit
+        // 2.4.4, damit die Suite sie ohne Unity-Objekt ausfuehren kann (Pov750Test).
+        internal static void MergeUncutTables(IList tabs)
+        {
+            firstKillTables = 0;
+            if (tabs == null) return;
+            foreach (object t in tabs)
+            {
+                var entries = t != null ? fTabEntries.GetValue(t) as IList : null;
+                if (entries == null) continue;
+                // 2.4.4 (PoV 7.5.0): Erstkill-Tabellen bleiben unberuehrt. PoV gibt dort jede Zeile einmal; eine
+                // zusammengelegte Zeile machte aus 2-3 Rohsteinen einen ("Same total": die Zahl der Steine bleibt).
+                if (IsFirstKillTable(t)) { firstKillTables++; continue; }
+                var olds = new List<object>();
+                foreach (object e in entries)
+                    if (e != null && IsOldUncut(fEntId.GetValue(e) as string)) olds.Add(e);
+                if (olds.Count == 0) continue;
+                object own = Clone(olds[0]);
+                fEntId.SetValue(own, UncutAll);
+                entries.Add(own);
+                allLootRows.Add(new KeyValuePair<object, List<object>>(own, olds));
+            }
         }
 
         // Gewichte setzen: vereint -> alte 0, eigene = Summe der alten (Originalwerte); getrennt -> alte zurueck, eigene 0.
@@ -212,7 +222,8 @@ namespace Senfdeckel.PoVGemLevels
                 {
                     allLootLogged = true;
                     log.LogInfo("Uncut Gem im Loot: " + pools + " Waehrungs-Familie(n), " + tables + " Beute-Tabelle(n), Pool-Gewicht " + Num(total) +
-                                " = Summe der alten Sorten x Faktor 2.3, vereint: " + (on ? "an" : "aus") + ".");
+                                " = Summe der alten Sorten x Faktor 2.3, vereint: " + (on ? "an" : "aus") + ". Erstkill-Tabellen unberuehrt: " +
+                                firstKillTables + (fTabFirstKill != null ? " (PoV gibt dort jede Zeile einmal)." : " (PoV kennt keine)."));
                 }
             }
             catch (Exception e) { Fail("Uncut Gem Gewicht", e); }

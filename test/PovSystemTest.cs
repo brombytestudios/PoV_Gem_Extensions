@@ -59,10 +59,21 @@ public static class PovSystemTest
         Ok(new Version((string)p.GetField("PluginVersion", S).GetValue(null)) >= new Version(2, 0, 5), "Version ab 2.0.5");
 
         // 1) WorkingLevel
+        // 2.4.0 (Nutzer 07.12.2026 "Wie PoV aufheben"): kein Deckel mehr bei XP-Hoechstlevel + 5; XP-Level bleibt beim Hoechstlevel
+        bool v240 = new Version((string)p.GetField("PluginVersion", S).GetValue(null)) >= new Version(2, 4, 0);
+        if (v240)
+        {
+            Ok(W(15, 0, 15) == 15 && W(15, 3, 15) == 18 && W(15, 5, 15) == 20 && W(15, 9, 15) == 24 && W(15, 12, 15) == 27,
+               "XP 15 + Bonus 0/3/5/9/12 -> 15/18/20/24/27 (2.4.0: kein Deckel, wie PoV 7.4.0)");
+            Ok(W(3, 2, 15) == 5 && W(20, 9, 20) == 29 && W(20, 5, 20) == 25, "Rang 3 + 2 -> 5; Tempered Facet: XP 20 + 9 -> 29, + 5 -> 25");
+            Ok(W(40, 0, 15) == 15 && W(40, 6, 15) == 21, "XP-Level ueber dem Hoechstlevel zaehlt nur bis zum Hoechstlevel (40 -> 15, mit Bonus 6 -> 21)");
+            Ok(W(15, 45, 15) == 60 && W(15, 1000, 15) == 1015, "Bonus 45 -> Level 60, Bonus 1000 -> 1015: keine Obergrenze, kein Ueberlauf");
+        }
+        else
         Ok(W(15, 0, 15) == 15 && W(15, 3, 15) == 18 && W(15, 5, 15) == 20 && W(15, 9, 15) == 20, "XP 15 + Baum 0/3/5/9 -> 15/18/20/20 (Deckel 15 + 5)");
         Ok(W(10, 2, 15) == 12 && W(5, 0, 15) == 5, "XP 10 + Baum 2 -> 12, Rang 5 ohne Baum -> 5");
         Ok(W(3, 2, 15) == 5 && W(1, 0, 15) == 1 && W(0, 0, 15) == 1, "unter Rang 5: Rang 3 + Baum 2 -> 5 (wie PoV), nie unter 1");
-        Ok(W(20, 5, 20) == 25 && W(20, 9, 20) == 25, "Tempered Facet: XP-Hoechstlevel 20 -> Deckel 25");
+        if (!v240) Ok(W(20, 5, 20) == 25 && W(20, 9, 20) == 25, "Tempered Facet: XP-Hoechstlevel 20 -> Deckel 25");
         Ok(W(12, -4, 15) == 12, "negativer Baum-Wert zaehlt als 0");
 
         // 2) TreeLevel

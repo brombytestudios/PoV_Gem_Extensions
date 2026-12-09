@@ -336,9 +336,11 @@ namespace Senfdeckel.PoVGemLevels
                     d23Harmony = harmony;
                     if (mCenterPoint == null || mCenterPoint.ReturnType != typeof(Vector3)) { mCenterPoint = null; failed.Add("Character.GetCenterPoint fehlt (Runestone: Zauber starten beim Spieler)"); }
                     // Schaden ueber Zeit traegt erst ab PoV 7.2 den Knoten (Parameter e)
-                    ParameterInfo[] pp = mDealPeriodic != null ? mDealPeriodic.GetParameters() : null;
+                    // 2.4.0: an der innersten Form (PoV 7.4.0: sieben Parameter; GemHits.DealPatch und GemAuras.Retort rufen sie direkt)
+                    MethodInfo runePer = mDealPeriodicPatch ?? mDealPeriodic;
+                    ParameterInfo[] pp = runePer != null ? runePer.GetParameters() : null;
                     if (pp != null && pp.Length >= 5 && pp[2].Name == "d" && pp[4].Name == "e")
-                        Try(failed, "GemHits.DealPeriodic (Runestone)", delegate { harmony.Patch(mDealPeriodic, prefix: Hm("RunePeriodicPrefix"), finalizer: Hm("RunePeriodicFinalizer")); });
+                        Try(failed, "GemHits.DealPeriodic (Runestone)", delegate { harmony.Patch(runePer, prefix: Hm("RunePeriodicPrefix"), finalizer: Hm("RunePeriodicFinalizer")); });
                     else failed.Add("GemHits.DealPeriodic ohne Knoten (Runestone: Schaden ueber Zeit ohne Abzug)");
                     SoftenLess(runeDef, failed);
                 }

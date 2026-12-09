@@ -347,7 +347,7 @@ namespace Senfdeckel.PoVGemLevels
                 new AcceptableValueRange<float>(0f, 0.5f)));
             cfgTemperBonus = cfg.Bind(s, "Tempered Facet extra levels", 5, Synced(
                 "Tempered Facet: um so viele Level steigt das Hoechstlevel verbundener Auren, sobald der Support selbst auf Hoechstlevel " +
-                "ist (XP-Level 15 -> 20, mit Baum-Bonus bis 25). Ohne ihn wirken die Auren wieder hoechstens als XP-Level 15; " +
+                "ist (XP-Level 15 -> 20; Boni aus Baum und Ausruestung kommen seit 2.4.0 ohne Deckel dazu). Ohne ihn wirken die Auren wieder hoechstens als XP-Level 15; " +
                 "Level und XP bleiben gespeichert.",
                 new AcceptableValueRange<int>(0, 20)));
             cfgQuietBase.SettingChanged += delegate { ApplySupportKnobs(); };

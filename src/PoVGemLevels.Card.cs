@@ -181,7 +181,7 @@ namespace Senfdeckel.PoVGemLevels
                     inc = ReserveInc(node);
                     if (fNodeReserve != null) now = (float)fNodeReserve.GetValue(node);
                     object mods = fNodeMods != null ? fNodeMods.GetValue(node) : null;
-                    if (mods != null && fCostMore != null) costMore = (float)fCostMore.GetValue(mods);
+                    if (mods != null && fCostMore != null) costMore = CostMoreSafe((float)fCostMore.GetValue(mods)); // 2.4.2: wie ReservePostfix
                 }
                 string value = ReserveText(Math.Max(0f, fixedEitr.Value), inc, costMore, now);
                 string label = CwL("gem.card.reserve", "Eitr reserve");

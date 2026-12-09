@@ -1470,7 +1470,7 @@ namespace Senfdeckel.PoVGemLevels
                     Vector3 origin = hitPoint + dir * 0.4f;
                     var h = mCastCopy.Invoke(null, new object[] { node, me, d, origin, dir, true }) as HitData;
                     if (h == null) continue;
-                    var p = mShootFx.Invoke(null, new object[] { prefab, me, origin, dir, speed, h, node, c.gameObject }) as Projectile;
+                    var p = Shoot(prefab, me, origin, dir, speed, h, node, c.gameObject);
                     if (p == null) continue;
                     G23Rt.forks.Add(p);
                     NoItem(p); // Teile legen nie etwas auf den Boden

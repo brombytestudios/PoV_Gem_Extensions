@@ -229,7 +229,7 @@ namespace Senfdeckel.PoVGemLevels
                 }
                 else dir = Quaternion.AngleAxis(-24f + 48f * (n > 1 ? i / (float)(n - 1) : 0.5f), Vector3.up) * me.transform.forward;
                 var h = ShotHit(e, me, d, origin, dir);
-                if (h != null) EtherealShot(mShootFx.Invoke(null, new object[] { starPrefab, me, origin + dir * 0.4f, dir, StarSpeed, h, e, null }));
+                if (h != null) EtherealShot(Shoot(starPrefab, me, origin + dir * 0.4f, dir, StarSpeed, h, e, null));
             }
         }
 
@@ -394,7 +394,7 @@ namespace Senfdeckel.PoVGemLevels
                     float spread = w.Arrows > 1 ? -4f + 8f * i / (w.Arrows - 1) : 0f;
                     Vector3 d2 = Quaternion.AngleAxis(spread, Vector3.up) * dir;
                     var h = ShotHit(w.Node, w.Me, w.D, origin, d2);
-                    if (h != null) EtherealShot(mShootFx.Invoke(null, new object[] { arrowPrefab, w.Me, origin, d2, ArrowSpeed, h, w.Node, null }));
+                    if (h != null) EtherealShot(Shoot(arrowPrefab, w.Me, origin, d2, ArrowSpeed, h, w.Node, null));
                 }
             }
             catch (Exception e) { Fail("Phantom Bows", e); }

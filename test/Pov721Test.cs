@@ -72,6 +72,7 @@ public static class Pov721Test
     }
 
     static bool AtLeast72(string tag) { Version v; return Version.TryParse(tag, out v) && v >= new Version(7, 2, 0); }
+    static bool AtLeast74(string tag) { Version v; return Version.TryParse(tag, out v) && v >= new Version(7, 4, 0); }
 
     // Name der Methode, zu der ein Closure gehoert ("<BlackHole>b__12_0" -> "BlackHole")
     static string Owner(MethodDefinition m)
@@ -125,8 +126,23 @@ public static class Pov721Test
             var more = dps.FirstOrDefault(x => x.Parameters.Count > 4 && head(x) &&
                 x.Parameters.Skip(4).All(q => q.IsOptional || !q.ParameterType.IsValueType));
             Ok(four != null || more != null, tag + ": GemHits.DealPeriodic fuer Living Pyre gefunden (" + (four != null ? "4 Parameter" : more != null ? more.Parameters.Count + " Parameter, Rest null" : "keine") + ")");
-            if (v72) Ok(four == null && more != null && Has(more, "GemHits::Applying"),
-                        tag + ": 4er-Fassung weg, neue Fassung ruft GemHits.Applying nur mit Knoten (wir geben null wie Valheiman.Api.AuraPulse)");
+            // 2.4.0: ab PoV 7.4.0 ist die Fassung mit fuenf Parametern nur Huelle um die innerste (sieben Parameter); Applying sitzt dort.
+            // GE ruft weiter die Fuenfer-Fassung (DealPeriodicOf) und patcht die innerste (DealPeriodicInnerOf).
+            var inner = dps.Where(head).OrderByDescending(x => x.Parameters.Count).FirstOrDefault();
+            bool wrapped = inner != null && more != null && inner != more;
+            if (v72) Ok(four == null && more != null && inner != null && Has(inner, "GemHits::Applying") && (!wrapped || Has(more, "GemHits::DealPeriodic(")),
+                        tag + ": 4er-Fassung weg, neue Fassung ruft GemHits.Applying nur mit Knoten (wir geben null wie Valheiman.Api.AuraPulse)" +
+                        (wrapped ? "; Aufruf-Form " + more.Parameters.Count + " Parameter ist Huelle um die innerste mit " + inner.Parameters.Count : ""));
+            if (AtLeast74(tag))
+            {
+                Ok(wrapped && inner.Parameters.Count == 7 && inner.Parameters.Any(q => q.Name == "c") && inner.Parameters.Any(q => q.Name == "d") && inner.Parameters.Any(q => q.Name == "e"),
+                   tag + ": innerste DealPeriodic-Form traegt die Parameter c, d, e der Prefixe (Patch-Ziel von GE 2.4.0)");
+                var scaled = hits.Methods.FirstOrDefault(x => x.Name == "DealScaled");
+                var deal7w = hits.Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7);
+                Ok(scaled != null && deal7w != null && Has(deal7w, "GemHits::DealScaled(") && !Has(deal7w, "GemCast::Build(") &&
+                   new[] { "c", "d", "origin", "e", "area" }.All(n => scaled.Parameters.Any(q => q.Name == n)),
+                   tag + ": GemHits.Deal ist Huelle um DealScaled, DealScaled traegt die Parameter c, d, origin, e, area (Patch-Ziel von GE 2.4.0)");
+            }
             var api = T("Valheiman.Api.AuraPulse");
             var apiDot = api != null ? api.Methods.FirstOrDefault(x => x.Name == "DamageOverTime") : null;
             if (v72) Ok(apiDot != null && Has(apiDot, "ldnull") && Has(apiDot, "GemHits::DealPeriodic"), tag + ": PoVs Schnittstelle fuer fremde Auren gibt DealPeriodic ebenfalls null als Knoten");
@@ -157,14 +173,18 @@ public static class Pov721Test
                 for (int j = Math.Max(0, k - 3); j < k && k > 0; j++) if (Txt(ins[j]).Contains("GemDef::Takes")) firstTakes = true;
             }
             Ok(firstTakes, tag + ": SpellGems.Base: erster Keep mit den Arten des Gems (GemDef.Takes)");
-            Ok(v72 ? keeps == 2 && Has(bas, "BorrowedTypes::All") : keeps == 1,
-               tag + ": SpellGems.Base ruft Keep " + keeps + "x" + (v72 ? " (2. je geliehener Art -> KeepPrefix nur beim ersten)" : ""));
+            // 2.4.0: PoV 7.4.0 hat den Keep je geliehener Art aus Base nach SpellGems.AddBorrowedDamage gezogen; Base ruft Keep einmal.
+            // Fuer GE aendert das nichts: KeepPrefix wandelt nur beim ersten Keep in Base um und schaltet danach ab.
+            bool v74 = AtLeast74(tag);
+            Ok(v74 ? keeps == 1 && Has(bas, "SpellGems::AddBorrowedDamage") : v72 ? keeps == 2 && Has(bas, "BorrowedTypes::All") : keeps == 1,
+               tag + ": SpellGems.Base ruft Keep " + keeps + "x" + (v74 ? " (geliehene Arten ueber AddBorrowedDamage)" : v72 ? " (2. je geliehener Art -> KeepPrefix nur beim ersten)" : ""));
 
             // GemCast.Build
             var cast = T("PassiveTree.Gems.GemCast");
             var b9 = cast != null ? cast.Methods.FirstOrDefault(x => x.Name == "Build" && x.Parameters.Count == 9) : null;
             Ok(b9 != null && b9.IsPublic, tag + ": GemCast.Build mit 9 Parametern (unsere Bindung)");
-            var deal = hits != null ? hits.Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7) : null;
+            // 2.4.0: ab PoV 7.4.0 baut DealScaled den Treffer (Deal ist nur Huelle)
+            var deal = hits != null ? (hits.Methods.FirstOrDefault(x => x.Name == "DealScaled" && x.Parameters.Count >= 7) ?? hits.Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7)) : null;
             var call = deal != null ? deal.Body.Instructions.FirstOrDefault(i => Txt(i).Contains("GemCast::Build(")) : null;
             int bArgs = call != null ? ((MethodReference)call.Operand).Parameters.Count : 0;
             Ok(bArgs == 9, tag + ": GemHits.Deal baut den Treffer ueber Build mit 9 Parametern (" + bArgs + ")");

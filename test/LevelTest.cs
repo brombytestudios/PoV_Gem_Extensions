@@ -177,6 +177,28 @@ public static class LevelTest
         tempered.Clear();
         cache.Clear();
         capacity = 1000f;
+        // 2.4.2: Klemmen gegen das Kippen ueber Level 20 (PoVs Kostensenkung "cheaper", Grundwert 25 %, Thrifty Facet)
+        Func<int, float> raw = l => (float)Call("RankValue", 0.25f, l, 0.1f);
+        Func<int, float> cheap = l => (float)Call("CostCutClamp", raw(l));
+        Ok(Math.Abs(raw(20) - 0.725f) < 1e-5f && Math.Abs(raw(30) - 0.975f) < 1e-5f && raw(31) >= 0.99999f && raw(32) > 1f,
+           "2.4.2 ohne Klemme: Kostensenkung 72,5 % bei Level 20, 97,5 % bei 30, 100 % bei 31, darueber mehr (Level 31: " + raw(31) + ", 32: " + raw(32) + ")");
+        bool same = true;
+        for (int l = 6; l <= 30; l++) if (Math.Abs(cheap(l) - raw(l)) > 1e-6f) same = false;
+        Ok(same, "2.4.2 Klemme Kostensenkung: bis einschliesslich Level 30 aendert sich kein Wert");
+        Ok(Math.Abs(cheap(31) - 0.975f) < 1e-6f && Math.Abs(cheap(32) - 0.975f) < 1e-6f && Math.Abs(cheap(60) - 0.975f) < 1e-6f && Math.Abs(cheap(1000) - 0.975f) < 1e-6f,
+           "2.4.2 Klemme Kostensenkung: ueber Level 30 gilt der Wert von Level 30 (97,5 %): Level 31 " + cheap(31) + ", Level 60 " + cheap(60));
+        Ok(1f - cheap(60) > 0f && (1f - cheap(60)) * (1f - cheap(60)) > 0f && 1f - cheap(60) < 0.03f,
+           "2.4.2 CostMore = 1 - Senkung bleibt ueber 0, auch mit zwei solchen Supports (kein Vorzeichenwechsel, Kosten und Reserve nie 0)");
+        Ok((float)Call("CostCutClamp", 2.5f) == 0.975f && (float)Call("CostCutClamp", 0.3f) == 0.3f && (float)Call("CostCutClamp", -0.2f) == -0.2f,
+           "2.4.2 Klemme greift nur nach oben (auch bei anderer 'Strength per level' nie ueber 97,5 %)");
+        MethodInfo vc = p.GetMethod("ValueClampPostfix", S);
+        object[] a1 = { "cheaper", 1.2f }, a2 = { "more", 1.2f }, a3 = { null, 1.2f };
+        if (vc != null) { vc.Invoke(null, a1); vc.Invoke(null, a2); vc.Invoke(null, a3); }
+        Ok(vc != null && (float)a1[1] == 0.975f && (float)a2[1] == 1.2f && (float)a3[1] == 1.2f, "2.4.2 Postfix an GemCatalog.Value klemmt nur den Wert 'cheaper'");
+        Ok((float)Call("CostMoreSafe", -0.4f) == 0f && (float)Call("CostMoreSafe", 0f) == 0f && (float)Call("CostMoreSafe", 0.025f) == 0.025f &&
+           (float)Call("CostMoreSafe", 1.5f) == 1.5f && (float)Call("CostMoreSafe", float.NaN) == 1f,
+           "2.4.2 Kosten-Faktor in GEs Reserve und Gem-Karte: nie negativ, Werte ab 0 unveraendert, NaN zaehlt als 1");
+
         Console.WriteLine("  Probe-Rechnungen: " + trials);
 
         Console.WriteLine(bad == 0 ? "ALLES OK (" + cases + " Faelle)" : "FEHLER: " + bad + " von " + cases);

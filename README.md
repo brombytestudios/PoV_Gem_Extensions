@@ -1,27 +1,27 @@
 ![PoV Gem Extensions](https://cdn.hexium.gg/upload/3518/images/527c3aed353690ad412666bf.png)
 
-# PoV Gem Extensions (PoV 7 temporary)
+# PoV Gem Extensions
 
 > **Unofficial sub mod** by Valheim_Senfdeckel. It is not part of Path of Valheiman and is not made, supported or endorsed by treextr or by the authors of the other mods it works with.
 
-> **Temporary package for Path of Valheiman 7 (beta).** PoV 7 is not on Hexium yet, so this package lists no PoV dependency: install **Path of Valheiman 7.3.0** yourself. This package exists until PoV 7 is released. For PoV 6.0.16 use [PoV Gem Extensions](https://valheim.hexium.gg/mods/Valheim_Senfdeckel/PoV_Gem_Extensions) instead; never install both.
+> **For Path of Valheiman 7 (7.5.1).** PoV 7 is not on Hexium yet, so this package lists no PoV dependency: install **Path of Valheiman 7.5.1** yourself. PoV 6 is no longer supported; the last version for PoV 6.0.16 is 1.6.3, which stays in the version list. This package replaces "PoV Gem Extensions PoV 7 temporary" (no longer listed): it is the same plugin, so remove the old package first and never install both. Settings and the gem levels and XP of your characters carry over (same plugin ID, same config file).
 
-> **Updating to PoV 7.3.0:** put version 2.3.6 of this mod on the server and on every player **before** the first start with PoV 7.3.0. **Never run PoV 7.3.0 with a version of this mod older than 2.3.5** (on Hexium: 2.3.3 or older). Those versions create none of the 15 trigger gems under PoV 7.3.0, and PoV then discards these gems from the skill board when a character loads. Back up your world and characters first.
+> **Updating to PoV 7.5.1:** put version 2.4.5 of this mod on the server and on every player **before** the first start with PoV 7.5.1. **Never run PoV 7.5.1 with a version of this mod older than 2.4.5** (on Hexium: 2.3.6 or older). PoV 7.5 converts gems, items and characters once at the first login. Back up your world and characters first.
 
-Unofficial add-on for **Path of Valheiman 7.3.0**: many additional gems for PoV's skill board, registered through PoV's own gem catalog.
+Unofficial add-on for **Path of Valheiman 7.5.1**: many additional gems for PoV's skill board, registered through PoV's own gem catalog.
 
 ## Features
 
-- **One Uncut Gem:** a single "Uncut Gem" (ranks 1 to 5) replaces PoV's uncut Effect, Support and Trigger gems and our Uncut Aura Gem. It cuts every gem those could cut. It drops with the combined weight of the old kinds, multiplied by a factor for the larger gem pool (all cuttable gems divided by the number without the 37 gems of 2.3; ×1.149 in our PoV 7.3.0 setup, where the log counts 286 cuttable gems, and ×1.147 with PoV 7.2.1; configurable). Old uncut gems turn into Uncut Gems with the same rank when they enter an inventory (login, chest, pick-up).
-- **Cut window** in the style of PoV 7.0.3: type tabs above the grid (Suitable, Attack, Spell, Aura, Minion, Curse, Trigger, Support, All), each with its number of gems; filter chips on the left for element, weapon and kind (Area, Projectile, Melee, Movement) that can be combined, with a hit counter and "Clear filters"; search; 7 × 4 tiles per page with paging instead of scrolling. Every gem is in exactly one type tab. "Suitable" lists supports for the skills on your board, spells for your hotbar weapons and triggers. The search also finds type and weapon words. Cutting and raising stay PoV's own logic. While you type in the search field, game keys do nothing. On PoV 7.3.0, spells cast by hand that do not work with any weapon carry the "Scepters" chip as well as "Staves", because PoV 7.3.0 casts them with a staff or a scepter.
-- **Gem levels:** gems with a maximum rank of 5 (auras, supports, triggers) keep levelling from kills up to level 15 (configurable) and also receive PoV's "+gem level" from the tree, like PoV's skill gems.
-- **Auras:** cut from the Uncut Gem. Each active aura holds a fixed Eitr reserve. Every linked support raises it by PoV's own rule: on PoV 7.3.0 by PoV's share of the fixed value (20% per support by default, so an aura with 50 Eitr holds 60 with one support and 70 with two), on PoV 7.2.1 by 5 Eitr. The extra Eitr of our own supports (see the table below) is added on top.
+- **One Uncut Gem:** a single "Uncut Gem" (ranks 1 to 5) replaces PoV's uncut Skill (formerly Effect), Support and Trigger gems and our Uncut Aura Gem. It cuts every gem those could cut. It drops with the combined weight of the old kinds, multiplied by a factor for the larger gem pool (all cuttable gems divided by the number without the 37 gems of 2.3; ×1.076 in our PoV 7.5.1 setup, where the log counts 521 cuttable gems; configurable). Old uncut gems turn into Uncut Gems with the same rank when they enter an inventory (login, chest, pick-up). The first-kill loot of a boss stays as PoV makes it (PoV 7.5 gives every uncut gem of it once); those gems turn into Uncut Gems when you pick them up.
+- **Cut window** in the style of PoV 7.0.3: type tabs above the grid (Suitable, Attack, Spell, Aura, Minion, Curse, Trigger, Support, All), each with its number of gems; filter chips on the left for element, weapon and kind (Area, Projectile, Melee, Movement) that can be combined, with a hit counter and "Clear filters"; search; 7 × 4 tiles per page with paging instead of scrolling. Every gem is in exactly one type tab. "Suitable" lists supports for the skills on your board, spells for your hotbar weapons and triggers. The search also finds type and weapon words. Cutting and raising stay PoV's own logic. While you type in the search field, game keys do nothing. Since PoV 7.3.0, spells cast by hand that do not work with any weapon carry the "Scepters" chip as well as "Staves", because PoV casts them with a staff or a scepter.
+- **Gem levels:** gems with a maximum rank of 5 (auras, supports, triggers) keep levelling from kills up to level 15 (configurable) and also receive PoV's "+gem level" from the tree and gear, like PoV's skill gems. Since 2.4.0 that bonus has no cap, as for PoV's gems since PoV 7.4, so these gems can go above level 20. **The balance above level 20 is not tested.** The cost reduction of a support (Thrifty Facet) stops at 97.5%, its value at level 30, so a spell never becomes free.
+- **Auras:** cut from the Uncut Gem. Each active aura holds a fixed Eitr reserve. Every linked support raises it by PoV's own rule (since PoV 7.3.0) by PoV's share of the fixed value (20% per support by default, so an aura with 50 Eitr holds 60 with one support and 70 with two). The extra Eitr of our own supports (see the table below) is added on top.
 - **Skill gems (new in 2.2 and 2.3):** 46 gems in PoV 7's own roles: 10 weapon techniques (clubs, fists, bows, spears, swords, knives, axes, sledges), 18 spells (among them two brands, three cries, four golems, Ember Wights, Gleipnir Snare and Nithing Pole), 6 curses (four of them marks, one mark per player and target), 4 auras (Rime Mantle and three Skalds, for the bearer only), 4 supports and 4 triggers (among them the Runestone). The 37 gems of 2.3 form four tiers; the server can switch each tier off.
-- **Supports, triggers (on PoV's energy system), curses and effect gems.** Narrow Focus, Keen Facet, Frost and Storm Infusion and Afterburn also fit PoV 7's spells and techniques where PoV allows it, also when cast by hand; Hair Trigger and Twin Echo only fit our effect gems. The tooltip lists all supports that fit a gem ("Compatible supports"); on the gem card of PoV 7.3.0 this line appears under "Tags" while you hold Alt.
+- **Supports, triggers (on PoV's energy system), curses and effect gems.** Narrow Focus, Keen Facet, Frost and Storm Infusion and Afterburn also fit PoV 7's spells and techniques where PoV allows it, also when cast by hand; Hair Trigger and Twin Echo only fit our effect gems. The tooltip lists all supports that fit a gem ("Compatible supports"); on PoV's gem card this line appears under "Tags" while you hold Alt.
 - **Current values in the tooltip:** a socketed, active aura or effect shows the value it gives right now, with supports and tree nodes, e.g. "10% (now 13.2%)" and a line saying where the difference comes from.
-- **PoV 7.3.0's gem card:** PoV 7.3.0 shows gems on a new card. The mod adds its lines there: the current values, the gold line with level and XP, and for auras with a fixed reserve the "Eitr reserve" in Eitr instead of PoV's percentage (in the skill board: what the aura reserves right now). With Alt held, "Damage types" also says as which type the rest of the weapon damage counts. Title and description use the gem's level. PoV 7.2.1 has no gem card; there the lines stay in the old tooltip.
+- **PoV's gem card:** since PoV 7.3.0, PoV shows gems on a card. The mod adds its lines there: the current values, the gold line with level and XP, and for auras with a fixed reserve the "Eitr reserve" in Eitr instead of PoV's percentage (in the skill board: what the aura reserves right now). With Alt held, "Damage types" also says as which type the rest of the weapon damage counts. Title and description use the gem's level. Since PoV 7.4, PoV's own gems use the new grid card; our own gems keep a text card in the new frame for now.
 - **One payment per attack:** PoV charges stamina and Eitr again for every extra projectile of a volley (staves, bows, crossbows, throwing weapons). This mod charges once per attack; ammunition per projectile stays as in PoV. Configurable.
-- **Magic_Supremacy weapons** (optional, by Dreanegade): its 16 magic weapons grant skill gems, 6 of them PoV spells and 10 own gems. PoV's rules apply: one staff spell at a time; the weapon must be in the top row of your inventory, and its granted gem must sit in the skill board (not only in storage).
+- **Magic_Supremacy weapons** (optional, by Dreanegade): since 2.4.0, PoV itself gives its 16 magic weapons their gems; our own staff spells are gone. At the first login with this version the mod removes the old staff gems from the board and hands their place to PoV's new gem where it can (see "Magic_Supremacy weapons" below). Their area effects grow only in radius; the model keeps its original size.
 - **Ghost-weapon gems:** Einherjar Blades, Wraith Stars and Phantom Bows, built on PoV's ethereal projectiles; Fenrir's Pup calls a wolf.
 - **Spell gems with any weapon:** when PoV triggers a spell gem for you (for example with the meta gem "with any weapon"), it keeps the matching damage types of the weapon, and the rest of the weapon damage counts as the gem's type. This works with all staves and weapons; casting by hand still needs a weapon with the spell's damage types.
 - With SeneaL UI the cut window uses SeneaL's look and tooltips; without it, PoV's own look. SeneaL is optional. Settings are server-synced through Jötunn.
@@ -40,7 +40,7 @@ The same window with PoV's own look (without SeneaL UI):
 
 ## All gems
 
-131 own gems as of version 2.3.6 (the list has not changed since 2.3.3); six Magic_Supremacy weapons also grant PoV spells. All own gems except the weapon gems are cut from the Uncut Gem. The numbers are base values; most grow with rank and gem level.
+121 own gems as of version 2.4.5. The ten own gems of the Magic_Supremacy weapons are gone since 2.4.0 (see below); the other gems have not changed since 2.3.3. All own gems are cut from the Uncut Gem. The numbers are base values; most grow with rank and gem level.
 
 ### Auras (37)
 
@@ -188,13 +188,13 @@ Spells for triggers. Damage is a share of your weapon's base damage. Golems: one
 
 ### Techniques (10)
 
-Weapon attacks. A technique sits on the weapon's attack or alternative attack; "Weapon damage" is the share of the weapon's damage that attack deals.
+Weapon attacks. A technique sits on the weapon's attack or alternative attack; "Weapon damage" is the share of the weapon's damage that attack deals. On PoV 7.5.1 a technique only works while it sits on one of PoV's skill buttons (see Compatibility).
 
 | Technique | Weapon, attack | Weapon damage | Effect |
 |---|---|---|---|
 | Mjölnir | Clubs, alternative attack | 110% | Calls lightning onto the enemy it hits: 40% of the blow's damage as lightning damage, raised once more by your damage bonuses. The lightning leaps on to up to 2 more enemies within 6 m |
 | Björn's Ironfist | Fists, alternative attack | 160% | A slow, crushing blow. Enemies other than bosses stagger and are thrown back; an enemy that is already staggering takes 50% more damage from it |
-| Thunder Shaft | Bows, attack | 90% | The bow attack stays as it is. When a shot hits an enemy, lightning leaps to up to 3 other enemies within 6 m, each for 50% of the shot as lightning damage |
+| Thunder Shaft | Bows, attack | 90% | The bow attack stays as it is. When a shot hits an enemy, lightning leaps to up to 3 other enemies within 6 m, each for 50% of the shot as lightning damage; at most once per shot and enemy |
 | Hraesvelg's Arrow | Bows, alternative attack | 80% | Looses an arrow at once, without drawing. Where it lands it bursts into 6 ethereal arrows that fly outward in a circle, each for 40% of the shot |
 | Gungnir's Flight | Spears, alternative attack | 100% | Throws an ethereal copy of the spear; the spear stays in your hand. Where the copy strikes, lightning hits up to 4 enemies within 8 m, each for 60% of the spear's base damage as lightning damage |
 | Fylgja Blade | Swords, alternative attack | 70% | Throws an ethereal copy of the sword 14 m ahead; the sword stays in your hand. The copy hits every enemy in its path, slows down, then returns to you and hits them once more |
@@ -205,36 +205,21 @@ Weapon attacks. A technique sits on the weapon's attack or alternative attack; "
 
 ### Magic_Supremacy weapons (optional)
 
-Only with Magic_Supremacy by Dreanegade. The weapon grants the gem while it is in the top row of your inventory; the gem works once it sits in the skill board, one staff spell at a time. The own gems cost Eitr of the weapon.
+Only with Magic_Supremacy by Dreanegade. Since version 2.4.0, Path of Valheiman (from 7.4) gives the 16 magic weapons their gems itself: one for the attack and one for the alternative attack; PoV's rules apply to them. Our ten own staff spells (Spore Cap, Rite Totem, Spirit Boomerang, Grave Rot, Ember Torrent, Ember Halo, Mending Glow, Judging Light, Petal Shelter, Crimson Spiral) and the six links to PoV spells are gone, and there is no compensation. Staff gems never held XP or levels.
 
-| Weapon | Gem | Effect |
-|---|---|---|
-| Mushroom Branch | Spore Cap | A spore cap for 8 s: enemies within 4 m are 30% slower and take 15% more poison damage |
-| Totemaku | Rite Totem | A totem for 12 s: every 2 s 60% of the weapon's blunt damage to enemies within 5 m; allies beside it take 10% less damage |
-| Totemic Boomerang | Spirit Boomerang | Slash and spirit damage as a spell; its spirit flies back and strikes every enemy on the way |
-| Graveblight | Grave Rot | Poison blast; enemies that die within 6 s burst into a poison cloud |
-| Incinerator | Ember Torrent | Fire torrent that also burns every enemy on the way (20% increased burning buildup) |
-| Orbit of Embers | Ember Halo | Slash and fire ring, plus 2 embers that circle you for 8 s |
-| Candle of Vital Light | Mending Glow | For 6 s you and allies within 5 m regain 2% of maximum health per second |
-| Luminaris | Judging Light | Spirit sphere that hits every enemy on its line; staggers undead |
-| Springbloom Parasol | Petal Shelter | For 10 s you and allies within 6 m take 10% less damage and move 10% faster |
-| Blood Requiem | Crimson Spiral | The weapon's damage as a spell; 5% returns to you as health |
-| Frostspike, Crystaldraw | Rime Volley | PoV spell |
-| Prime Monolith | Fracture | PoV spell |
-| Thundersurge | Thunder Scatter | PoV spell |
-| Tempest Eye | Thunderfall | PoV spell |
-| Sanguine Concord | Blood Ward | PoV spell |
+At the first login with 2.4.x the old staff gems leave the skill board. They were never items, so nothing drops. If an old staff gem sat in the first socket of a row with only supports beside it and the weapon lies in the top row of your inventory, PoV's new attack gem takes that socket. Otherwise, for example with a trigger in the row, PoV's gem waits in the tray with the granted gems, and you rebuild that row yourself. The gem for the alternative attack always waits there.
 
 ### Changes to PoV's own gems
 
 - PoV's auras, supports and triggers (maximum rank 5) keep levelling from kills up to level 15.
-- PoV's uncut Effect, Support and Trigger gems become the one Uncut Gem.
+- Answering Heat is a PoV skill gem with 15 levels since PoV 7.4 and no longer levels through this mod. The levels it gained from kills beyond rank 5 are lost.
+- PoV's uncut Skill (formerly Effect), Support and Trigger gems become the one Uncut Gem.
 - The Uncut Gem drops more often, in proportion to the gems added in version 2.3 (configurable).
-- PoV's auras reserve a fixed amount of Eitr instead of a share (configurable per aura). On PoV 7.3.0, PoV's raise per linked support is applied to that fixed amount. Murder (PoV 7.3.0's merged raven gem) has no fixed amount and keeps PoV's share, as Thought and Memory did before.
+- PoV's auras reserve a fixed amount of Eitr instead of a share (configurable per aura). Since PoV 7.3.0, PoV's raise per linked support is applied to that fixed amount. Murder (PoV 7.3.0's merged raven gem) has no fixed amount and keeps PoV's share, as Thought and Memory did before. Hird's Bulwark (new in PoV 7.5) has no fixed amount either and keeps PoV's own reserve.
 
 ## Installation
 
-Install with a mod manager (for example Gale), or put the DLL into `BepInEx/plugins/Valheim_Senfdeckel-PoV_Gem_Extensions_PoV_7_temporary/`.
+Install with a mod manager (for example Gale), or put the DLL into `BepInEx/plugins/Valheim_Senfdeckel-PoV_Gem_Extensions/`.
 
 **Install on the server and on every player.** Gameplay settings come from the server when players connect.
 
@@ -245,7 +230,7 @@ Install with a mod manager (for example Gale), or put the DLL into `BepInEx/plug
 | Section | Setting | Default | Meaning |
 |---|---|---|---|
 | 0 - Unlock | Cut levels | true | Gems can be cut from the character level of their tier |
-| 2 - Gem levels | Max XP level | 15 | Highest level from kill XP |
+| 2 - Gem levels | Max XP level | 15 | Highest level from kill XP; bonuses from the tree and gear come on top without a cap |
 | 2 - Gem levels | XP factor | 2 | XP per level = factor × PoV's character curve |
 | 9 - Spell gems | Other weapon damage counts | true | Other weapon damage counts as the gem's damage type |
 | 10 - Uncut Gem | One Uncut Gem | true | One Uncut Gem instead of four kinds; false = four kinds as in 2.0.6 (converted gems stay Uncut Gems) |
@@ -253,29 +238,39 @@ Install with a mod manager (for example Gale), or put the DLL into `BepInEx/plug
 | 11 - Projectiles | Extra projectiles cost resources | false | true = PoV's behaviour (stamina and Eitr for every extra projectile) |
 | 12 - Skill-Gems 2.3 | Tier A gems, Tier B gems, Tier C gems, Tier D gems | true | One switch per tier of the 2.3 gems; false = the tier's gems cannot be cut and have no effect |
 | 12 - Skill-Gems 2.3 | Uncut Gem factor | 0 | Factor on the Uncut Gem's drop weight; 0 = automatic (see Features), a value above 0 replaces it |
+| 13 - Black Hole | Black Hole: Lichtbeugung | true | Black Hole's look bends the image around its core; false = without. Local, look only, after the next game start; switches itself off if the graphics card cannot run the shader |
 
 ## Compatibility
 
-- Built for Path of Valheiman **7.3.0 (beta)**; requires Jötunn. On PoV 6 it switches itself off; use PoV Gem Extensions 1.6.x there.
-- **PoV 7.3.0 needs version 2.3.5 or newer of this mod; on Hexium that is 2.3.6.** PoV 7.3.0 changed how a gem's tags are stored. Versions older than 2.3.5 do not find them there: none of the 15 trigger gems is created, and PoV discards trigger gems from the skill board when a character loads (probably from bags and chests too). Splintering Blow, Twin Ravens, Thread-Cutter and Starkad's Fury then fit no gem, and "spell gems with any weapon" is off. An offline test shows the failure with 2.3.4 and passes with 2.3.5 and 2.3.6. Since 2.3.5 the log has a self-check line at start (in German, "Selbstpruefung: Trigger 15/15, ..."), or an error line if gems are missing.
-- PoV 7.2.1: the same file is built to run there too and passes the same offline tests against 7.2.1. Version 2.3.6 itself was not run in game on PoV 7.2.1. On PoV 7.2.1 the aura reserve keeps the old rule (5 Eitr per support) and there is no gem card.
-- PoV 7.4.0: not supported by this version. Our offline tests against PoV 7.4.0 find changed internals in four test programs (21 of 26 pass); not run in game. Do not use 2.3.6 with PoV 7.4.
-- Other PoV 7 versions: there is no version lock. The same file passes our offline tests against PoV 7.1.2 and 7.0.2, but the automated in-game runs used PoV 7.2.1 (versions 2.2.x to 2.3.3) and PoV 7.3.0 (version 2.3.6) only. If PoV's internals do not match, the affected part stays off and the log names it. Where PoV's creature API is missing (older PoV 7 versions), PoV scales golems, Ember Wights and Fenrir's Pup like tamed creatures.
+- Built for Path of Valheiman **7.5.1**; requires Jötunn. On PoV 6 it switches itself off; PoV 6 is no longer supported (the last version for PoV 6.0.16 is 1.6.3).
+- **PoV 7.5.1 needs version 2.4.5 or newer of this mod, PoV 7.5.0 at least 2.4.4. On Hexium, every earlier PoV 7 version (2.3.6 or older) is too old.** PoV 7.5.0 changed how gems fire projectiles: with 2.4.3 or older, Hail of Shafts, Wraith Stars, Phantom Bows, Hraesvelg's Arrow and Twin Ravens do not work there. With 2.4.4, no lightning leaps from Thunder Shaft on PoV 7.5. Since 2.4.2 the log has an error line at start ("PFLICHTZIEL FEHLT: ...") if one of the PoV methods this mod needs is missing.
+- **Skill buttons (PoV 7.5.1):** PoV 7.5.1 has three skill buttons (attack, alternative attack, right mouse button). Our techniques, and effect gems you cast by hand, only work while they sit on a button, like PoV's own skills. Effect gems fired by a trigger need no button, nor do auras, curses, supports and triggers. Read from PoV's code, not seen in game.
+- **One hit per volley (PoV 7.5):** projectiles of the same gem fired in the same frame are one volley and hit a target only once. This also applies to our Hail of Shafts, Wraith Stars, Phantom Bows, Hraesvelg's Arrow and Twin Ravens; against a single enemy they can deal less than before. Not measured.
+- Other PoV 7 versions: not supported by this version. Our offline tests of 2.4.5 ran against PoV 7.5.1 and 7.5.0 only. There is no version lock: if PoV's internals do not match, the affected part stays off and the log names it.
 - Version 2.1.3 ran on our server from 2026-12-05 to 2026-12-07 (PoV 7.0.2). There the Uncut Gem, gem levels and the cut window in its old layout passed our playtests. The current-value tooltips, "Compatible supports", one payment per attack and the Magic_Supremacy staves were checked offline or with automated client runs (staves: all 16 weapons, single player), not yet in multiplayer.
 - Version 2.3.3 ran on our server on 2026-12-07 (PoV 7.2.1), until the change to PoV 7.3.0. Automated client runs in single player on PoV 7.2.1 (local world): each of the 37 gems of 2.3 has one short case. The first run (2.3.0) ended with 273 checks passed and 4 failed, the second (2.3.1, with the new cut window) with 307 and 5, the last (2.3.3, the 24 cases touched by the fixes) with 195 and 0. The nine gems of 2.2 were checked the same way with 2.2.4 and 2.2.5.
-- **Version 2.3.6 runs on our server in regular play since 2026-12-07 (PoV 7.3.0).** What was checked before that, all on 2026-12-07:
+- Version 2.3.6 ran on our server in regular play from 2026-12-07 to 2026-12-09 (PoV 7.3.0). What was checked before that, all on 2026-12-07:
   - Offline tests against PoV 7.3.0, 7.2.1, 7.1.2 and 7.0.2: 25 of 26 test programs pass on each; the 26th (an older Eitr reserve test) crashes, as it did before this version. The new reserve rule and the gem card lines have their own test program, which passes.
   - Test server alone on PoV 7.3.0: the log shows the self-check with all 15 trigger gems.
   - One automated client run in single player on PoV 7.3.0 (local world), 12 short cases: 158 checks passed, 2 failed. Passed, among others: Death-Song, Seiðr Chant and Runestone through their real trigger path, Splintering Blow, Thread-Cutter, Twin Ravens, both cut window cases, and the aura reserve with and without Far Reach together with our lines on PoV's gem card. One failed check was the test tool itself (it expected PoV 7.2.1); the other is the Starkad's Fury issue below.
   - Visual check by the server operator on a test server (PoV 7.3.0): the list had the cut window, the gem card of an own gem (level line, "Eitr reserve", the line under "Tags" with Alt), the "Scepters" chip and whether trigger gems were still in place. The operator reported no findings. The client log of that session shows the cut window opened and none of the font warnings that 2.3.4 removes.
   - Not checked under PoV 7.3.0: the other gems of 2.2 and 2.3 one by one (only the cases above ran there), the multiplayer paths of the new gems, and balance; Battle Hymn's one-aura rule only offline.
-- **Updating from 2.0.6 or older converts old uncut gems in inventories and chests.** Back up your world and characters first.
+- Versions 2.4.3 and 2.4.4 (not published on their own) ran in automated client runs in single player (local world): 2.4.3 on PoV 7.4.0 on 2026-12-08 with 538 checks passed and 0 failed, 2.4.4 on PoV 7.5.0 on 2026-12-09 with 537 passed and 1 failed. The failed check was Thunder Shaft: no lightning leapt, which 2.4.5 addresses.
+- **Version 2.4.5 runs on our server in regular play since 2026-12-09 (PoV 7.5.1).** What was checked before that, all on 2026-12-09:
+  - Offline tests against PoV 7.5.1 and 7.5.0: all 31 test programs pass on each. A new test program for the Thunder Shaft change passes its 35 cases and fails against 2.4.4, as it should.
+  - Test server alone on PoV 7.5.1: 77 plugins loaded, none failed; the Thunder Shaft change is switched on.
+  - Free play by the server operator, one player on a test server (PoV 7.5.1), about 17 minutes: the client loaded 101 plugins, none failed. The log has the line "Thunder Shaft 2.4.5: Umgehung fuer PoV 7.5 an (Projectile.OnHit-Postfix)"; whether the lightning leapt, the log does not say.
+  - A copy of the character, compared offline before and after that session: no gem, item, level or XP lost.
+  - Not checked with 2.4.5: an automated client run, the gems one by one, Thunder Shaft's lightning in game, our techniques on the skill buttons, the multiplayer paths, and balance (one hit per volley, levels above 20).
+- **Updating from 2.3.6 or older removes the old Magic_Supremacy staff gems from the board at the first login** (see "Magic_Supremacy weapons"). **Updating from 2.0.6 or older converts old uncut gems in inventories and chests.** Back up your world and characters first.
 - **Do not remove the mod once its gems exist in your world.** Valheim deletes items it does not know.
 
 ## Known issues
 
-- **Starkad's Fury after Cyclone:** once you have used PoV's Cyclone, Starkad's Fury no longer repeats hits later in the same session. Seen in automated runs with Björn's Ironfist on PoV 7.2.1 and 7.3.0; in a run on PoV 7.2.1 without Cyclone before it, the repeats worked. In the failed check the blow carried Cyclone's area and channelled tags and did not count as a melee hit. Read from the code, not confirmed in game: Splintering Blow and Forefathers' Cry would be affected the same way. Not new in 2.3.6; the code of Starkad's Fury is unchanged since 2.3.3. No gems or items are lost.
-- **PoV's first gem lesson** (new characters) does not run with this mod. "One Uncut Gem" turns the two uncut gems that PoV hands out for the lesson into Uncut Gems at once, so the guided steps do not start. Nothing is lost: an Uncut Gem cuts every gem the two could cut. This is read from the code; nobody has watched it in game with a new character yet.
+- **Thunder Shaft on PoV 7.5:** under PoV 7.5 the arrow's hit no longer reached the place where the mod attaches the lightning, so no lightning leapt (automated run on PoV 7.5.0 with 2.4.4). 2.4.5 adds a second path on the arrow's own hit. It was checked offline only; whether the lightning leaps in game has not been confirmed yet. On that path the lightning is computed from the arrow's damage before PoV's scaling, so it can be stronger or weaker than on PoV 7.4; not measured.
+- **Hraesvelg's Arrow on PoV 7.5:** in the automated run on PoV 7.5.0 (version 2.4.4) the log shows the arrow landing on the ground, and the target took no damage from the arrow itself. A possible cause is known from the code, not proven. Not changed in 2.4.5; not checked on PoV 7.5.1.
+- **Starkad's Fury after Cyclone:** once you have used PoV's Cyclone, Starkad's Fury no longer repeats hits later in the same session. Seen in automated runs with Björn's Ironfist on PoV 7.2.1 and 7.3.0; in a run on PoV 7.2.1 without Cyclone before it, the repeats worked. In the failed check the blow carried Cyclone's area and channelled tags and did not count as a melee hit. Read from the code, not confirmed in game: Splintering Blow and Forefathers' Cry would be affected the same way. The automated runs on PoV 7.4.0 and 7.5.0 noted the same leftover tags again (no failed check there). Not changed in 2.4.x; the code of Starkad's Fury is unchanged since 2.3.3. No gems or items are lost.
+- **PoV's first gem lesson** (new characters) did not run with this mod up to PoV 7.3.0. "One Uncut Gem" turned the two uncut gems that PoV handed out for the lesson into Uncut Gems at once, so the guided steps did not start. Nothing is lost: an Uncut Gem cuts every gem the two could cut. This is read from the code; nobody has watched it in game with a new character yet. PoV 7.5.1 changed the lesson (first gems from character level 5, Mighty Blow with Knockback); whether the issue remains there has not been checked.
 
 ## Credits
 
@@ -284,12 +279,12 @@ Install with a mod manager (for example Gale), or put the DLL into `BepInEx/plug
 
 ## Source in this repository
 
-- `src`: the 2.3 line (2.3.6) that this page describes, built for Path of Valheiman 7.3.0.
-- `linie-1.6`: the 1.6 line for Path of Valheiman 6.0.16, published on Hexium as [PoV Gem Extensions](https://valheim.hexium.gg/mods/Valheim_Senfdeckel/PoV_Gem_Extensions).
+- `src`: the 2.4 line (2.4.5) that this page describes, built for Path of Valheiman 7.5.1.
+- `linie-1.6`: the 1.6 line for Path of Valheiman 6.0.16 (last version 1.6.3). PoV 6 is no longer supported.
 
 ## Download
 
-Releases are on Hexium: https://valheim.hexium.gg/mods/Valheim_Senfdeckel/PoV_Gem_Extensions_PoV_7_temporary
+Releases are on Hexium: https://valheim.hexium.gg/mods/Valheim_Senfdeckel/PoV_Gem_Extensions
 
 ## Building
 

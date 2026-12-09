@@ -1,5 +1,44 @@
 # Changelog
 
+From 2.4.5 on, this package carries the PoV 7 line (2.x). Up to 2.3.6 that line was published as "PoV Gem Extensions PoV 7 temporary"; the entries from 2.3.6 down come from there. The PoV 6 line ended with 1.6.3.
+
+## 2.4.5 (2026-12-09)
+- For Path of Valheiman 7.5.1. **Never run PoV 7.5.1 with an older version of this mod** (on Hexium: 2.3.6 or older; see 2.4.4).
+- First PoV 7 version in this package; it replaces "PoV Gem Extensions PoV 7 temporary". Same plugin, same settings file: remove the old package first and never install both.
+- Thunder Shaft on PoV 7.5: under PoV 7.5 the arrow's hit no longer reached the place where the mod attaches the lightning, so no lightning leapt. Now the mod also watches the arrow's own hit: when an arrow of a Thunder Shaft attack hits a living enemy, the lightning leaps, at most once per shot and enemy and up to 6 s after the shot. The old path stays; both share that limit, so there is never a double lightning. Checked offline only; whether the lightning leaps in game has not been confirmed yet.
+- On the new path the lightning is computed from the arrow's damage before PoV's scaling (on the old path from the finished hit), so it can be stronger or weaker than on PoV 7.4. Not measured.
+- On the old path too, Thunder Shaft now leaps at most once per shot and enemy (before: once per arrow and enemy, 0.1 s apart), like PoV's volley rule. Hraesvelg's Arrow, Gungnir's Flight and plain bow shots are not affected.
+- New log line at start: "Thunder Shaft 2.4.5: Umgehung fuer PoV 7.5 an (Projectile.OnHit-Postfix)".
+
+## 2.4.4 (2026-12-08)
+- Not published on its own; included in 2.4.5.
+- Runs on Path of Valheiman 7.5.0. PoV 7.5.0 changed how gems fire projectiles; with 2.4.3 and older, Hail of Shafts, Wraith Stars, Phantom Bows, Hraesvelg's Arrow and Twin Ravens did not work there. If the mod cannot find that PoV method, the log now has an error line at start ("PFLICHTZIEL FEHLT: ...").
+- One hit per volley: on PoV 7.5, projectiles of the same gem fired in the same frame are one volley and hit a target only once. This now applies to those five gems too, as in PoV; there is no exception for our gems. Against a single enemy they can deal less.
+- Own auras on PoV 7.5: PoV 7.5 added a tenth aura kind (Hird's Bulwark) and moved its "in the air" mark. The mod now reads that mark from PoV; with the old fixed value our aura rings counted as in the air while you stood and never while you jumped.
+- A boss's first-kill loot stays as PoV makes it. PoV 7.5 gives every uncut gem of these tables once (two per boss); merging them into one "Uncut Gem" line would have turned two gems into one. The old kinds drop there as in PoV and turn into Uncut Gems when you pick them up. Other loot tables are merged as before.
+
+## 2.4.3 (2026-12-08)
+- Not published on its own; included in 2.4.5.
+- Black Hole: light bending, the image bends around the black core. New local config setting "Black Hole: Lichtbeugung" (section "13 - Black Hole", default on); it takes effect after the next game start and switches itself off if the graphics card cannot run the shader.
+
+## 2.4.2 (2026-12-08)
+- Not published on its own; included in 2.4.5.
+- The cost reduction of a support (PoV's Thrifty Facet) grows with the level up to 97.5% at most, its value at level 30. Up to level 30 nothing changes; a spell never becomes free.
+- Magic_Supremacy staves with rolled affixes: the rule "the old first socket goes to PoV's new gem" now applies to them too (2.4.0 and 2.4.1 put their gem in the tray). The socket is passed on only if PoV knows the new gem and the weapon lies in the top row of the inventory. Otherwise PoV's gem goes to the tray, and an old place marker on the weapon is cleared, so that PoV does not later put the gem next to a trigger.
+- If one of the PoV methods this mod needs is missing, the log has an error line at start ("PFLICHTZIEL FEHLT: ...").
+
+## 2.4.1 (2026-12-08)
+- Not published on its own; included in 2.4.5.
+- Black Hole has a new look: a black core with a bright rim, a disc around it, streaks running inwards, a ring in time with the pulses, a mark on the ground that shows the radius, and a collapse at the end; with its own sounds. The old effects borrowed from PoV are gone. **Damage, radius, duration, cost and pull are unchanged**, and so is the gem's text. Every player nearby sees the same hole. If the caster casts it again or dies, the hole collapses at once. Server and players need the same version.
+
+## 2.4.0 (2026-12-08)
+- Not published on its own; included in 2.4.5.
+- Runs on Path of Valheiman 7.4.0.
+- Magic_Supremacy staves: PoV now gives the 16 weapons their gems itself, one for the attack and one for the alternative attack. Our ten staff spells (Spore Cap, Rite Totem, Spirit Boomerang, Grave Rot, Ember Torrent, Ember Halo, Mending Glow, Judging Light, Petal Shelter, Crimson Spiral) and the six links to PoV spells are gone, without compensation. Staff gems never held XP or levels.
+- At the first login the old staff gems leave the board; they were never items, nothing drops. If one sat in the first socket of a row with only supports beside it, PoV's new attack gem takes that socket. With a trigger in the row, PoV's gem waits in the tray and you rebuild the row yourself. The gem for the alternative attack always waits in the tray. The hotbar link of the old staff gem is gone.
+- Gem levels above 20: bonuses from the tree and gear now come on top without a cap, as for PoV's gems since PoV 7.4. Kill XP still ends at level 15 (20 with Tempered Facet). The balance above level 20 is not tested.
+- Answering Heat is a PoV skill gem with 15 levels since PoV 7.4 and no longer levels through this mod (PoV's change). The levels it gained from kills beyond rank 5 are lost.
+
 ## 2.3.6 (2026-12-07)
 - For Path of Valheiman 7.3.0. **If you use PoV 7.3.0, you need this version: never run PoV 7.3.0 with 2.3.3 or older** (see 2.3.5). The same file is built for PoV 7.2.1 too; there 2.3.6 was only checked offline.
 - Aura reserve on PoV 7.3.0: every linked support raises the fixed Eitr reserve by PoV's share (20% by default) instead of 5 Eitr. An aura with 50 Eitr holds 60 with one support and 70 with two. The extra Eitr of Far Reach, Battle Hymn and Kindled Will is added as before. On PoV 7.2.1 nothing changes.

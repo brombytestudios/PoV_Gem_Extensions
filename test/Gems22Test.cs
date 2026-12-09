@@ -161,7 +161,7 @@ public static class Gems22Test
             // 2.2.3 (Afterburn an Mjoelnir/Blades): warum GE die Treffer nicht als Flaeche an PoV gibt, und was die Brandflaeche tut
             {
                 var hitsT = T("PassiveTree.Gems.GemHits");
-                var deal7 = hitsT != null ? hitsT.Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7) : null;
+                var deal7 = DealBody(hitsT); // 2.4.0: ab PoV 7.4.0 ist Deal nur Huelle, der Treffer entsteht in DealScaled
                 Ok(deal7 != null && deal7.Parameters[6].Name == "area" && Seq(deal7, "ldarg.s area", "GemCast::Build", 2) && Seq(deal7, "ldarg.s area", "GemCast::Tags", 2),
                    tag + ": GemHits.Deal gibt area an GemCast.Build und GemCast.Tags weiter");
                 var cast = T("PassiveTree.Gems.GemCast");
@@ -190,7 +190,9 @@ public static class Gems22Test
             Ok(hand != null && hand.Methods.Any(x => x.Name == "Plain" && x.Parameters.Count == 1) && hand.Methods.Any(x => x.Name == "IsFists"),
                tag + ": HandSkills.Plain und IsFists");
             var alt = T("PassiveTree.AltAttacks");
-            Ok(alt != null && alt.Methods.Any(x => x.Name == "Add" && x.Parameters.Count == 1) && alt.Methods.Any(x => x.Name == "MadeBy"), tag + ": AltAttacks.Add/MadeBy");
+            // 2.4.0: Add(Provider) bis PoV 7.3.0, Add(Provider, bool refresh = true) ab 7.4.0; GE bindet ueber AltAddOf und PadArgs
+            Ok(alt != null && alt.Methods.Any(x => x.Name == "Add" && x.IsStatic && x.Parameters.Count >= 1 && x.Parameters[0].ParameterType.Name == "Provider" &&
+                                                   x.Parameters.Skip(1).All(q => q.IsOptional)) && alt.Methods.Any(x => x.Name == "MadeBy"), tag + ": AltAttacks.Add/MadeBy");
             var get = alt != null ? alt.Methods.FirstOrDefault(x => x.Name == "Get") : null;
             Ok(get != null && Has(get, "GemTechniques::WeaponDamage") && Has(get, "Attack::m_damageMultiplier"),
                tag + ": AltAttacks.Get multipliziert den Angriff mit GemTechniques.WeaponDamage");
@@ -202,7 +204,7 @@ public static class Gems22Test
             var gc = T("PassiveTree.Gems.GemCost");
             Ok(gc != null && gc.Methods.Any(x => x.Name == "Of" && x.Parameters.Count == 1) && gc.Methods.Any(x => x.Name == "OfAttack" && x.Parameters.Count == 3),
                tag + ": GemCost.Of(Node) und OfAttack (Diagnose)");
-            var deal = T("PassiveTree.Gems.GemHits") != null ? T("PassiveTree.Gems.GemHits").Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7) : null;
+            var deal = DealBody(T("PassiveTree.Gems.GemHits"));
             Ok(deal != null && Seq(deal, "Character::GetCenterPoint", "UnityEngine.Vector3::op_Subtraction", 12) && Has(deal, "ldarg.3"),
                tag + ": GemHits.Deal stoesst in Richtung Mitte(Ziel) - pos (Sog ueber PullFrom)");
             var win = T("PassiveTree.Gems.GemCutWindow");
@@ -445,8 +447,16 @@ public static class Gems22Test
 
     static string PovTag(string pov)
     {
-        foreach (string v in new[] { "7.3.0", "7.2.1", "7.2.0", "7.1.2", "7.1.1", "7.1.0", "7.0.3" }) if (pov.Contains(v)) return v; // 2.2.1: 7.2.x
+        if (pov.Contains("7.5.") || pov.Contains("pov750")) return "7.5.0"; // 2.4.4
+        foreach (string v in new[] { "7.4.0", "7.3.0", "7.2.1", "7.2.0", "7.1.2", "7.1.1", "7.1.0", "7.0.3" }) if (pov.Contains(v)) return v; // 2.2.1: 7.2.x
         return "7.0.2 (live)";
+    }
+
+    // 2.4.0: der Treffer entsteht ab PoV 7.4.0 in GemHits.DealScaled (Deal ist nur Huelle); davor in Deal mit sieben Parametern
+    static MethodDefinition DealBody(TypeDefinition hits)
+    {
+        if (hits == null) return null;
+        return hits.Methods.FirstOrDefault(x => x.Name == "DealScaled" && x.Parameters.Count >= 7) ?? hits.Methods.FirstOrDefault(x => x.Name == "Deal" && x.Parameters.Count == 7);
     }
 
     public static void Dummy(string a, string b = "wiki", bool c = false) { }
